@@ -6,8 +6,9 @@ se rechaza dependiendo de si el pedido está Creado, Procesado o
 Cancelado. En lugar de llenar el código de if/elif sobre el estado,
 cada estado es una clase con sus propias reglas (GRASP Polimorfismo).
 
-    CREADO ──procesar──> PROCESADO ──cancelar──> CANCELADO
-       └──────────────cancelar──────────────────────┘
+    CREADO ──procesar──> PROCESADO ──pagar──> PAGADO (final)
+       │                     │
+       └──────cancelar───────┴──cancelar──> CANCELADO (final)
 """
 from abc import ABC
 from decimal import Decimal
@@ -36,6 +37,10 @@ class EstadoPedido(ABC):
 
     def cancelar(self, pedido, inventario, usuario=None):
         self._rechazar("cancelar")
+
+    def pagar(self, pedido, cobrar):
+        """cobrar: función que realiza el cobro. Solo se llama si el estado lo permite."""
+        self._rechazar("pagar")
 
 
 class EstadoCreado(EstadoPedido):
@@ -67,7 +72,16 @@ class EstadoCreado(EstadoPedido):
 class EstadoProcesado(EstadoPedido):
     nombre = "PROCESADO"
     afecta_stock = True
-    acciones = ("cancelar",)
+    acciones = ("pagar", "cancelar")
+
+    def pagar(self, pedido, cobrar):
+        """El monto lo calcula el servidor (pedido.total), nunca el navegador.
+        Solo un pago APROBADO hace avanzar el pedido a PAGADO."""
+        resultado = cobrar(pedido.total())
+        if resultado.aprobado:
+            pedido.registrar_pago(resultado)
+            pedido.estado = EstadoPagado.nombre
+        return resultado
 
     def cancelar(self, pedido, inventario, usuario=None):
         for item in pedido.items.select_related("producto"):
@@ -75,12 +89,19 @@ class EstadoProcesado(EstadoPedido):
         pedido.estado = EstadoCancelado.nombre
 
 
+class EstadoPagado(EstadoPedido):
+    """Estado final: el pedido ya fue cobrado; no admite cambios ni reversión."""
+    nombre = "PAGADO"
+    afecta_stock = True
+    acciones = ()
+
+
 class EstadoCancelado(EstadoPedido):
     nombre = "CANCELADO"
     acciones = ()
 
 
-ESTADOS = {e.nombre: e() for e in (EstadoCreado, EstadoProcesado, EstadoCancelado)}
+ESTADOS = {e.nombre: e() for e in (EstadoCreado, EstadoProcesado, EstadoPagado, EstadoCancelado)}
 
 
 def obtener_estado(nombre: str) -> EstadoPedido:

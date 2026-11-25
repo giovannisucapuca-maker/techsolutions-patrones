@@ -2,7 +2,7 @@
 
 - Command:          ComandoPedido (interfaz: ejecutar / descripcion).
 - ConcreteCommands: CrearPedido, ProcesarPedido, AplicarDescuento,
-                    CancelarPedido y RestaurarPedido.
+                    CancelarPedido, PagarPedido y RestaurarPedido.
 - Receiver:         Pedido (y sus estados, patrón State).
 - Invoker:          InvocadorPedidos (ver invocador.py).
 
@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 from decimal import Decimal
 
 from apps.inventario.servicios import ServicioInventario
+from apps.pagos.servicios import ServicioPagos
 from apps.precios.servicios import ServicioPrecios
 
 from .memento import PedidoMemento
@@ -26,6 +27,7 @@ def precio_vigente(producto) -> Decimal:
 
 class ComandoPedido(ABC):
     nombre: str = ""
+    reversible: bool = True     # False: no guarda memento (no se puede deshacer)
 
     def __init__(self, pedido: Pedido | None = None, usuario=None, inventario=None):
         self.pedido = pedido
@@ -100,6 +102,34 @@ class CancelarPedidoComando(ComandoPedido):
         return "Pedido cancelado"
 
 
+class PagarPedidoComando(ComandoPedido):
+    """Cobra el pedido con la pasarela elegida (integra Command + State + Adapter).
+    Un pago es dinero real: este comando NO es reversible."""
+    nombre = "PAGAR"
+    reversible = False
+
+    def __init__(self, pedido, pasarela: str, datos_cliente: dict, usuario=None, inventario=None):
+        super().__init__(pedido, usuario, inventario)
+        self.pasarela = pasarela.upper()
+        self.datos_cliente = datos_cliente
+        self.resultado = None
+
+    def _cobrar(self, monto):
+        return ServicioPagos.procesar_pago(self.pasarela, self.pedido.codigo, monto,
+                                           self.datos_cliente, self.usuario)
+
+    def ejecutar(self) -> Pedido:
+        self.resultado = self.pedido.estado_actual.pagar(self.pedido, self._cobrar)
+        self.pedido.save()
+        return self.pedido
+
+    def descripcion(self) -> str:
+        if self.resultado and self.resultado.aprobado:
+            return f"Pagado con {self.pasarela} · comprobante {self.pedido.comprobante}"
+        motivo = self.resultado.mensaje if self.resultado else ""
+        return f"Pago rechazado ({self.pasarela}): {motivo}"[:200]
+
+
 class RestaurarPedidoComando(ComandoPedido):
     """Restaura un memento manteniendo el stock consistente (RF8)."""
     nombre = "RESTAURAR"
@@ -133,6 +163,9 @@ COMANDOS = {
     "aplicar_descuento": lambda pedido, datos, usuario: AplicarDescuentoComando(
         pedido, datos.get("porcentaje", 0), usuario),
     "cancelar": lambda pedido, datos, usuario: CancelarPedidoComando(pedido, usuario),
+    "pagar": lambda pedido, datos, usuario: PagarPedidoComando(
+        pedido, str(datos.get("pasarela", "")),
+        {"celular": str(datos.get("celular", "")), "email": str(datos.get("email", ""))}, usuario),
 }
 
 

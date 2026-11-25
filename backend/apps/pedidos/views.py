@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.catalogo.models import Producto
 from apps.usuarios.models import Rol
 
-from .comandos import CrearPedidoComando, crear_comando
+from .comandos import CrearPedidoComando, PagarPedidoComando, crear_comando
 from .invocador import ERRORES_DE_NEGOCIO, InvocadorPedidos, NadaQueDeshacer
 from .models import Pedido, RegistroComando
 
@@ -29,8 +29,10 @@ def _pedido_json(p: Pedido) -> dict:
         "subtotal": str(p.subtotal()), "descuento_porcentaje": str(p.descuento_porcentaje),
         "monto_descuento": str(p.monto_descuento()), "total": str(p.total()),
         "acciones_permitidas": list(p.estado_actual.acciones),    # State -> botones de la interfaz
-        "puede_deshacer": p.historial.filter(deshecho=False).exclude(memento=None)
-                                     .exclude(comando="RESTAURAR").exists(),
+        "puede_deshacer": p.estado != "PAGADO" and p.historial.filter(deshecho=False).exclude(memento=None)
+                                                            .exclude(comando="RESTAURAR").exists(),
+        "pago": {"pasarela": p.pasarela_pago, "referencia": p.referencia_pago, "monto": str(p.monto_pagado),
+                 "comprobante": p.comprobante, "fecha": p.pagado_en} if p.pagado_en else None,
         "creado": p.creado,
     }
 
@@ -83,6 +85,25 @@ def accion(request, pk, nombre_accion):
         pedido = invocador.ejecutar(crear_comando(nombre_accion, pedido, request.data, request.user))
     except ERRORES_DE_NEGOCIO as e:
         return Response({"detail": str(e)}, status=400)
+    return Response(_pedido_json(pedido))
+
+
+@api_view(["POST"])
+def pagar(request, pk):
+    """POST /api/pedidos/<id>/pagar/  {"pasarela": "YAPE", "celular": "987654321"}
+    El cliente paga sus propios pedidos; los gestores pueden cobrar cualquiera.
+    El MONTO no se recibe: lo calcula el servidor a partir del pedido."""
+    pedido = get_object_or_404(_pedidos_visibles(request.user), pk=pk)
+    comando = PagarPedidoComando(
+        pedido, str(request.data.get("pasarela", "")),
+        {"celular": str(request.data.get("celular", "")), "email": str(request.data.get("email", ""))},
+        request.user)
+    try:
+        pedido = invocador.ejecutar(comando)
+    except ERRORES_DE_NEGOCIO as e:
+        return Response({"detail": str(e)}, status=400)
+    if not comando.resultado.aprobado:
+        return Response({"detail": comando.resultado.mensaje, "pedido": _pedido_json(pedido)}, status=402)
     return Response(_pedido_json(pedido))
 
 

@@ -112,7 +112,15 @@ def test_cliente_solo_ve_pasarelas_habilitadas(api):
 
 @pytest.mark.django_db
 def test_api_procesar_pago_aprobado(api):
-    api.force_authenticate(crear_usuario(Rol.CLIENTE))
+    api.force_authenticate(crear_usuario(Rol.ADMINISTRADOR))
     r = api.post("/api/pagos/procesar/", {"pasarela": "yape", "pedido_id": "PED-7",
                                           "monto": "45.50", "celular": "987654321"}, format="json")
     assert r.status_code == 201 and r.data["estado"] == "APROBADO"
+
+
+@pytest.mark.django_db
+def test_cobro_directo_no_permitido_a_clientes(api):
+    api.force_authenticate(crear_usuario(Rol.CLIENTE))
+    r = api.post("/api/pagos/procesar/", {"pasarela": "yape", "pedido_id": "X",
+                                          "monto": "1.00", "celular": "987654321"}, format="json")
+    assert r.status_code == 403

@@ -10,13 +10,14 @@ from dataclasses import dataclass
 from django.db import transaction
 
 from apps.inventario.servicios import StockInsuficiente
+from apps.pagos.servicios import PasarelaNoDisponible
 
 from .comandos import ComandoPedido, RestaurarPedidoComando
 from .estados import TransicionInvalida
 from .memento import PedidoMemento
 from .models import Pedido, RegistroComando
 
-ERRORES_DE_NEGOCIO = (TransicionInvalida, StockInsuficiente, ValueError)
+ERRORES_DE_NEGOCIO = (TransicionInvalida, StockInsuficiente, PasarelaNoDisponible, ValueError)
 
 
 class NadaQueDeshacer(Exception):
@@ -40,7 +41,7 @@ class InvocadorPedidos:
     @transaction.atomic
     def ejecutar(self, comando: ComandoPedido) -> Pedido:
         """Si algo falla a mitad de camino, la transacción deshace TODO."""
-        memento = comando.pedido.crear_memento() if comando.pedido else None
+        memento = comando.pedido.crear_memento() if comando.pedido and comando.reversible else None
         estado_antes = comando.pedido.estado if comando.pedido else ""
         pedido = comando.ejecutar()
         RegistroComando.objects.create(
@@ -74,6 +75,8 @@ class InvocadorPedidos:
     @transaction.atomic
     def restaurar(self, pedido: Pedido, registro_id: int, usuario=None) -> Pedido:
         """Devuelve el pedido al estado que tenía ANTES del comando indicado."""
+        if pedido.estado == "PAGADO":
+            raise NadaQueDeshacer("Un pedido pagado no se puede revertir")
         registro = pedido.historial.get(pk=registro_id)
         if registro.memento is None:
             raise NadaQueDeshacer("Esta acción no tiene un estado anterior para restaurar")
@@ -84,6 +87,8 @@ class InvocadorPedidos:
         return pedido
 
     def deshacer_ultimo(self, pedido: Pedido, usuario=None) -> Pedido:
+        if pedido.estado == "PAGADO":
+            raise NadaQueDeshacer("Un pedido pagado no se puede revertir")
         ultimo = (pedido.historial.filter(deshecho=False).exclude(memento=None)
                   .exclude(comando="RESTAURAR").order_by("-id").first())
         if ultimo is None:

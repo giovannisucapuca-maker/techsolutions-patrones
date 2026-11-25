@@ -6,6 +6,7 @@ GRASP:
 - Polimorfismo: llama a procesar() sin preguntar qué pasarela es
   (no hay if/elif por proveedor).
 """
+from dataclasses import replace
 from decimal import Decimal
 
 from .adaptadores import RegistroPasarelas
@@ -47,6 +48,7 @@ class ServicioPagos:
 
         pasarela = RegistroPasarelas.obtener(codigo)          # adaptador concreto
         resultado = pasarela.procesar(SolicitudPago(pedido_id, Decimal(monto), datos_cliente))
+        resultado = replace(resultado, pasarela=codigo)
 
         Transaccion.objects.create(
             pedido_id=pedido_id, pasarela=codigo, monto=monto, estado=resultado.estado.value,

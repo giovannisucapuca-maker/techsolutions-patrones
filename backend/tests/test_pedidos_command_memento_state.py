@@ -185,7 +185,7 @@ def test_api_flujo_completo(api, productos):
     r = api.post(f"/api/pedidos/{pid}/aplicar_descuento/", {"porcentaje": 10}, format="json")
     assert r.data["total"] == "135.00"
     r = api.post(f"/api/pedidos/{pid}/procesar/")
-    assert r.data["estado"] == "PROCESADO" and r.data["acciones_permitidas"] == ["cancelar"]
+    assert r.data["estado"] == "PROCESADO" and r.data["acciones_permitidas"] == ["pagar", "cancelar"]
     r = api.post(f"/api/pedidos/{pid}/deshacer/")
     assert r.data["estado"] == "CREADO"
     assert len(api.get(f"/api/pedidos/{pid}/historial/").data) == 4

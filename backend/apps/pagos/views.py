@@ -34,8 +34,11 @@ def cambiar_estado_pasarela(request, codigo):
 
 
 @api_view(["POST"])
+@permission_classes([EsAdministrador])
 def procesar_pago(request):
-    """RF1: procesar un pago mediante el adaptador de la pasarela elegida."""
+    """Cobro directo para PROBAR una pasarela (solo administrador).
+    Los pedidos se pagan con POST /api/pedidos/<id>/pagar/, donde el monto
+    lo calcula el servidor."""
     datos = SolicitudPagoSerializer(data=request.data)
     datos.is_valid(raise_exception=True)
     d = datos.validated_data

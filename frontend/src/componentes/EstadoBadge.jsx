@@ -1,7 +1,8 @@
 // Etiqueta de color para el estado del pedido (patrón State en la interfaz).
 const ESTILOS = {
   CREADO: { color: "primary", icono: "bi-pencil-square" },
-  PROCESADO: { color: "success", icono: "bi-check2-circle" },
+  PROCESADO: { color: "warning", icono: "bi-gear" },
+  PAGADO: { color: "success", icono: "bi-cash-coin" },
   CANCELADO: { color: "secondary", icono: "bi-x-circle" },
 };
 

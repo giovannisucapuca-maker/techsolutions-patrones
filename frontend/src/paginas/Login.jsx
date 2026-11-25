@@ -11,6 +11,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [verClave, setVerClave] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
   if (usuario) return <Navigate to="/" replace />;
@@ -51,8 +52,13 @@ export default function Login() {
             <label className="form-label" htmlFor="clave">Contraseña</label>
             <div className="input-group">
               <span className="input-group-text"><i className="bi bi-lock"></i></span>
-              <input id="clave" type="password" className="form-control" value={password}
+              <input id="clave" type={verClave ? "text" : "password"} className="form-control" value={password}
                      onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setVerClave((v) => !v)}
+                      title={verClave ? "Ocultar contraseña" : "Mostrar contraseña"}
+                      aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"}>
+                <i className={`bi ${verClave ? "bi-eye-slash" : "bi-eye"}`}></i>
+              </button>
             </div>
           </div>
           <button className="btn btn-primary w-100" disabled={enviando}>

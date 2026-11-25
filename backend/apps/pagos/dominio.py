@@ -20,7 +20,7 @@ class SolicitudPago:
     """Lo que la plataforma pide cobrar (siempre en soles)."""
     pedido_id: str
     monto: Decimal
-    datos_cliente: dict = field(default_factory=dict)  # {"celular": "..."} o {"email": "..."}
+    datos_cliente: dict = field(default_factory=dict)  # ej. {"celular": "987654321"} o {"email": "..."}
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,7 @@ class ResultadoPago:
     estado: EstadoPago
     referencia: str
     mensaje: str
+    pasarela: str = ""
 
     @property
     def aprobado(self) -> bool:

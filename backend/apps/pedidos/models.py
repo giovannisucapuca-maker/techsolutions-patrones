@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.catalogo.models import Producto
 
@@ -22,6 +23,12 @@ class Pedido(models.Model):
                                    related_name="+")
     estado = models.CharField(max_length=10, default=EstadoCreado.nombre)
     descuento_porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0"))
+    # Datos del pago (se llenan solo cuando el pago es aprobado)
+    pasarela_pago = models.CharField(max_length=20, blank=True)
+    referencia_pago = models.CharField(max_length=60, blank=True)
+    monto_pagado = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    comprobante = models.CharField(max_length=20, blank=True)
+    pagado_en = models.DateTimeField(null=True, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
     actualizado = models.DateTimeField(auto_now=True)
 
@@ -46,6 +53,14 @@ class Pedido(models.Model):
 
     def total(self) -> Decimal:
         return self.subtotal() - self.monto_descuento()
+
+    def registrar_pago(self, resultado_pago) -> None:
+        """Guarda los datos del pago aprobado y emite el comprobante (boleta)."""
+        self.pasarela_pago = resultado_pago.pasarela
+        self.referencia_pago = resultado_pago.referencia
+        self.monto_pagado = self.total()
+        self.comprobante = f"B001-{self.pk:06d}"
+        self.pagado_en = timezone.now()
 
     # ---------- Memento (Originator) ----------
     def crear_memento(self) -> PedidoMemento:
