@@ -89,7 +89,7 @@ REST_FRAMEWORK = {
 }
 
 # CORS: permite que React (Vite, puerto 5173) llame a la API
-CORS_ALLOWED_ORIGINS = [os.getenv("FRONTEND_URL", "http://localhost:5173")]
+CORS_ALLOWED_ORIGINS = [os.getenv("FRONTEND_URL", "http://localhost:5173"), "http://127.0.0.1:5173"]
 
 LANGUAGE_CODE = "es-pe"
 TIME_ZONE = "America/Lima"
