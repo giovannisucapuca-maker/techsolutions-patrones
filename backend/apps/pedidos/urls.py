@@ -1,0 +1,13 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.pedidos, name="pedidos"),
+    path("lote/", views.lote, name="pedidos-lote"),
+    path("<int:pk>/", views.detalle, name="pedido-detalle"),
+    path("<int:pk>/historial/", views.historial, name="pedido-historial"),
+    path("<int:pk>/deshacer/", views.deshacer, name="pedido-deshacer"),
+    path("<int:pk>/restaurar/", views.restaurar, name="pedido-restaurar"),
+    path("<int:pk>/<str:nombre_accion>/", views.accion, name="pedido-accion"),
+]
