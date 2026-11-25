@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand
 
 from apps.catalogo.models import Categoria, Producto
 from apps.usuarios.models import Rol, Usuario
+from apps.pagos.servicios import ServicioPagos
 
 CLAVE_DEMO = "demo12345"
 
@@ -50,5 +51,6 @@ class Command(BaseCommand):
                 defaults={"nombre": nombre, "categoria": cat, "precio_base": Decimal(precio),
                           "stock": stock, "stock_minimo": minimo},
             )
+            ServicioPagos.sincronizar_configuracion()
 
         self.stdout.write(self.style.SUCCESS("Datos demo cargados. Clave de usuarios: demo12345"))
