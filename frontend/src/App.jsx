@@ -2,13 +2,18 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import Layout from "./componentes/Layout";
 import RutaProtegida from "./componentes/RutaProtegida";
+import { useAuth } from "./context/AuthContext";
+import Catalogo from "./paginas/Catalogo";
+import Configuracion from "./paginas/Configuracion";
+import Inventario from "./paginas/Inventario";
 import Login from "./paginas/Login";
 import Panel from "./paginas/Panel";
-import Catalogo from "./paginas/Catalogo";
 import Pedidos from "./paginas/Pedidos";
+import Reportes from "./paginas/Reportes";
 
-function EnConstruccion({ titulo }) {
-  return <div className="alert alert-info"><i className="bi bi-tools me-2"></i>{titulo}: se construye en el Paso 12.</div>;
+function SoloAdmin({ children }) {
+  const { usuario } = useAuth();
+  return usuario.permisos.es_admin ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -19,9 +24,9 @@ export default function App() {
         <Route path="/" element={<Panel />} />
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/pedidos" element={<Pedidos />} />
-        <Route path="/inventario" element={<EnConstruccion titulo="Inventario" />} />
-        <Route path="/reportes" element={<EnConstruccion titulo="Reportes" />} />
-        <Route path="/configuracion" element={<EnConstruccion titulo="Configuración" />} />
+        <Route path="/inventario" element={<Inventario />} />
+        <Route path="/reportes" element={<Reportes />} />
+        <Route path="/configuracion" element={<SoloAdmin><Configuracion /></SoloAdmin>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
