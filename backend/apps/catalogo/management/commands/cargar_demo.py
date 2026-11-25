@@ -28,6 +28,16 @@ PRODUCTOS = [
     ("P006", "Disco SSD Kingston 1TB", "Almacenamiento", "289.00", 25, 8),
     ("P007", "Memoria USB 64GB", "Almacenamiento", "35.00", 60, 15),
     ("P008", "Router TP-Link Archer", "Redes", "219.00", 9, 4),
+    ("P009", "Audífonos HyperX Cloud", "Accesorios", "259.00", 15, 5),
+    ("P010", "Webcam Logitech C920", "Accesorios", "329.00", 6, 4),
+    ("P011", "Laptop HP 15 Ryzen 5", "Cómputo", "2199.00", 7, 3),
+    ("P012", "Tablet Samsung Galaxy A9", "Cómputo", "899.00", 0, 2),
+    ("P013", "Disco externo Seagate 2TB", "Almacenamiento", "349.00", 18, 5),
+    ("P014", "Switch TP-Link 8 puertos", "Redes", "99.00", 22, 6),
+    ("P015", "Impresora HP Smart Tank 580", "Impresión", "899.00", 5, 2),
+    ("P016", "Tóner HP 85A", "Impresión", "189.00", 30, 10),
+    ("P017", "Mousepad gamer XL", "Accesorios", "45.00", 50, 10),
+    ("P018", "Repetidor WiFi Xiaomi", "Redes", "79.00", 3, 4),
 ]
 
 
