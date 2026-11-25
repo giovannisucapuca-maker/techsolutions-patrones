@@ -65,12 +65,33 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+# ---------- Base de datos ----------
+# Por defecto MySQL (igual que en el parcial). Para usar SQLite en una
+# prueba rápida, poner DB_ENGINE=sqlite en el archivo .env
+if os.getenv("DB_ENGINE", "mysql") == "mysql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.getenv("DB_NAME", "techsolutions"),
+            "USER": os.getenv("DB_USER", "root"),
+            "PASSWORD": os.getenv("DB_PASSWORD", ""),
+            "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+            "PORT": os.getenv("DB_PORT", "3306"),
+            "OPTIONS": {
+                "charset": "utf8mb4",
+                "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
+            "TEST": {"NAME": "test_techsolutions", "CHARSET": "utf8mb4",
+                     "COLLATION": "utf8mb4_unicode_ci"},
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 
 # Usuario personalizado con rol de negocio
 AUTH_USER_MODEL = "usuarios.Usuario"

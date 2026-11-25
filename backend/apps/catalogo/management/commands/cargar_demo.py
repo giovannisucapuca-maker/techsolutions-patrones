@@ -1,4 +1,4 @@
-"""Carga usuarios por rol y productos de demostración.
+"""Carga usuarios por rol (incluido admin), productos y pasarelas de demostración.
 Uso: python manage.py cargar_demo   (clave de todos: demo12345)
 """
 from decimal import Decimal
@@ -6,12 +6,13 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 
 from apps.catalogo.models import Categoria, Producto
-from apps.usuarios.models import Rol, Usuario
 from apps.pagos.servicios import ServicioPagos
+from apps.usuarios.models import Rol, Usuario
 
 CLAVE_DEMO = "demo12345"
 
 USUARIOS = [
+    ("admin", "Ana", "Administradora", Rol.ADMINISTRADOR),
     ("gerente", "Gabriel", "Gerente", Rol.GERENTE),
     ("contador", "Carla", "Contadora", Rol.CONTADOR),
     ("compras", "Carlos", "Compras", Rol.COMPRAS),
@@ -42,7 +43,7 @@ PRODUCTOS = [
 
 
 class Command(BaseCommand):
-    help = "Crea usuarios por rol y productos de demostración"
+    help = "Crea usuarios por rol, productos y pasarelas de demostración"
 
     def handle(self, *args, **opciones):
         for username, nombre, apellido, rol in USUARIOS:
@@ -52,6 +53,8 @@ class Command(BaseCommand):
             )
             if creado:
                 usuario.set_password(CLAVE_DEMO)
+                if rol == Rol.ADMINISTRADOR:        # acceso también al panel /admin
+                    usuario.is_staff = usuario.is_superuser = True
                 usuario.save()
 
         for codigo, nombre, categoria, precio, stock, minimo in PRODUCTOS:
@@ -61,6 +64,6 @@ class Command(BaseCommand):
                 defaults={"nombre": nombre, "categoria": cat, "precio_base": Decimal(precio),
                           "stock": stock, "stock_minimo": minimo},
             )
-            ServicioPagos.sincronizar_configuracion()
 
+        ServicioPagos.sincronizar_configuracion()
         self.stdout.write(self.style.SUCCESS("Datos demo cargados. Clave de usuarios: demo12345"))
