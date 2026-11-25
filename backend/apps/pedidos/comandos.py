@@ -13,14 +13,15 @@ from abc import ABC, abstractmethod
 from decimal import Decimal
 
 from apps.inventario.servicios import ServicioInventario
+from apps.precios.servicios import ServicioPrecios
 
 from .memento import PedidoMemento
 from .models import Pedido
 
 
 def precio_vigente(producto) -> Decimal:
-    """Precio unitario al crear el pedido (en el Paso 9 lo calculará Strategy)."""
-    return producto.precio_base
+    """Precio unitario al crear el pedido: lo calcula la estrategia vigente (Strategy)."""
+    return ServicioPrecios.precio_de(producto)
 
 
 class ComandoPedido(ABC):
