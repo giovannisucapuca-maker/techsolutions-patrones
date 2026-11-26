@@ -11,15 +11,27 @@ from rest_framework.response import Response
 from apps.catalogo.models import Producto
 from apps.usuarios.models import Rol
 
-from .comandos import CrearPedidoComando, PagarPedidoComando, crear_comando
+from .comandos import CrearPedidoComando, PagarPedidoComando, ProcesarPedidoComando, crear_comando
 from .invocador import ERRORES_DE_NEGOCIO, InvocadorPedidos, NadaQueDeshacer
 from .models import Pedido, RegistroComando
 
 invocador = InvocadorPedidos()
 GESTORES = {Rol.ADMINISTRADOR, Rol.VENDEDOR, Rol.GERENTE}
+ACCIONES_DEL_CLIENTE = {"procesar", "cancelar", "pagar"}   # sobre sus PROPIOS pedidos
 
 
-def _pedido_json(p: Pedido) -> dict:
+def acciones_del_usuario(pedido: Pedido, usuario) -> list[str]:
+    """Acciones que ESTE usuario puede hacer ahora: las que permite el estado
+    (State) filtradas por su rol. El cliente confirma, cancela y paga lo suyo."""
+    permitidas = list(pedido.estado_actual.acciones)
+    if usuario.rol in GESTORES:
+        return permitidas
+    if pedido.cliente_id == usuario.id:
+        return [a for a in permitidas if a in ACCIONES_DEL_CLIENTE]
+    return []
+
+
+def _pedido_json(p: Pedido, usuario=None) -> dict:
     return {
         "id": p.id, "codigo": p.codigo, "estado": p.estado,
         "cliente": str(p.cliente) if p.cliente else None,
@@ -29,6 +41,7 @@ def _pedido_json(p: Pedido) -> dict:
         "subtotal": str(p.subtotal()), "descuento_porcentaje": str(p.descuento_porcentaje),
         "monto_descuento": str(p.monto_descuento()), "total": str(p.total()),
         "acciones_permitidas": list(p.estado_actual.acciones),    # State -> botones de la interfaz
+        "acciones_usuario": acciones_del_usuario(p, usuario) if usuario else [],
         "puede_deshacer": p.estado != "PAGADO" and p.historial.filter(deshecho=False).exclude(memento=None)
                                                             .exclude(comando="RESTAURAR").exists(),
         "pago": {"pasarela": p.pasarela_pago, "referencia": p.referencia_pago, "monto": str(p.monto_pagado),
@@ -40,6 +53,11 @@ def _pedido_json(p: Pedido) -> dict:
 def _pedidos_visibles(usuario):
     qs = Pedido.objects.prefetch_related("items")
     return qs if usuario.rol in GESTORES else qs.filter(cliente=usuario)
+
+
+def _datos_pago(request) -> tuple[str, dict]:
+    return (str(request.data.get("pasarela", "")),
+            {"celular": str(request.data.get("celular", "")), "email": str(request.data.get("email", ""))})
 
 
 def _solo_gestores(request):
@@ -56,7 +74,7 @@ def pedidos(request):
         qs = _pedidos_visibles(request.user)
         if estado:
             qs = qs.filter(estado=estado.upper())
-        return Response([_pedido_json(p) for p in qs[:100]])
+        return Response([_pedido_json(p, request.user) for p in qs[:100]])
 
     try:
         items = [(Producto.objects.get(pk=i["producto_id"], activo=True), int(i["cantidad"]))
@@ -67,25 +85,26 @@ def pedidos(request):
         pedido = invocador.ejecutar(CrearPedidoComando(items, usuario=request.user))
     except ERRORES_DE_NEGOCIO as e:
         return Response({"detail": str(e)}, status=400)
-    return Response(_pedido_json(pedido), status=201)
+    return Response(_pedido_json(pedido, request.user), status=201)
 
 
 @api_view(["GET"])
 def detalle(request, pk):
-    return Response(_pedido_json(get_object_or_404(_pedidos_visibles(request.user), pk=pk)))
+    return Response(_pedido_json(get_object_or_404(_pedidos_visibles(request.user), pk=pk), request.user))
 
 
 @api_view(["POST"])
 def accion(request, pk, nombre_accion):
-    """POST /api/pedidos/<id>/procesar/ · /aplicar_descuento/ {"porcentaje": 10} · /cancelar/"""
-    if (denegado := _solo_gestores(request)):
-        return denegado
-    pedido = get_object_or_404(Pedido, pk=pk)
+    """POST /api/pedidos/<id>/procesar/ · /aplicar_descuento/ {"porcentaje": 10} · /cancelar/
+    Gestores: cualquier acción. Cliente: solo procesar (confirmar) o cancelar SUS pedidos."""
+    pedido = get_object_or_404(_pedidos_visibles(request.user), pk=pk)
+    if request.user.rol not in GESTORES and nombre_accion not in ACCIONES_DEL_CLIENTE:
+        return Response({"detail": "Solo Administrador, Gerente o Vendedor pueden hacer esta acción"}, status=403)
     try:
         pedido = invocador.ejecutar(crear_comando(nombre_accion, pedido, request.data, request.user))
     except ERRORES_DE_NEGOCIO as e:
         return Response({"detail": str(e)}, status=400)
-    return Response(_pedido_json(pedido))
+    return Response(_pedido_json(pedido, request.user))
 
 
 @api_view(["POST"])
@@ -94,17 +113,35 @@ def pagar(request, pk):
     El cliente paga sus propios pedidos; los gestores pueden cobrar cualquiera.
     El MONTO no se recibe: lo calcula el servidor a partir del pedido."""
     pedido = get_object_or_404(_pedidos_visibles(request.user), pk=pk)
-    comando = PagarPedidoComando(
-        pedido, str(request.data.get("pasarela", "")),
-        {"celular": str(request.data.get("celular", "")), "email": str(request.data.get("email", ""))},
-        request.user)
+    pasarela, datos = _datos_pago(request)
+    comando = PagarPedidoComando(pedido, pasarela, datos, request.user)
     try:
         pedido = invocador.ejecutar(comando)
     except ERRORES_DE_NEGOCIO as e:
         return Response({"detail": str(e)}, status=400)
     if not comando.resultado.aprobado:
-        return Response({"detail": comando.resultado.mensaje, "pedido": _pedido_json(pedido)}, status=402)
-    return Response(_pedido_json(pedido))
+        return Response({"detail": comando.resultado.mensaje, "pedido": _pedido_json(pedido, request.user)}, status=402)
+    return Response(_pedido_json(pedido, request.user))
+
+
+@api_view(["POST"])
+def checkout(request, pk):
+    """Confirmar y pagar en un solo paso (pensado para el cliente).
+    Encola dos comandos: PROCESAR (reserva el stock) y PAGAR. Si el pago es
+    rechazado, el pedido queda PROCESADO para reintentar el pago o cancelarlo."""
+    pedido = get_object_or_404(_pedidos_visibles(request.user), pk=pk)
+    pasarela, datos = _datos_pago(request)
+    try:
+        if pedido.estado == "CREADO":
+            pedido = invocador.ejecutar(ProcesarPedidoComando(pedido, request.user))
+        comando = PagarPedidoComando(pedido, pasarela, datos, request.user)
+        pedido = invocador.ejecutar(comando)
+    except ERRORES_DE_NEGOCIO as e:
+        pedido.refresh_from_db()
+        return Response({"detail": str(e), "pedido": _pedido_json(pedido, request.user)}, status=400)
+    if not comando.resultado.aprobado:
+        return Response({"detail": comando.resultado.mensaje, "pedido": _pedido_json(pedido, request.user)}, status=402)
+    return Response(_pedido_json(pedido, request.user))
 
 
 @api_view(["GET"])
@@ -126,7 +163,7 @@ def deshacer(request, pk):
         pedido = invocador.deshacer_ultimo(pedido, request.user)
     except (NadaQueDeshacer, *ERRORES_DE_NEGOCIO) as e:
         return Response({"detail": str(e)}, status=400)
-    return Response(_pedido_json(pedido))
+    return Response(_pedido_json(pedido, request.user))
 
 
 @api_view(["POST"])
@@ -145,7 +182,7 @@ def restaurar(request, pk):
         return Response({"detail": "Registro no encontrado"}, status=404)
     except (NadaQueDeshacer, *ERRORES_DE_NEGOCIO) as e:
         return Response({"detail": str(e)}, status=400)
-    return Response(_pedido_json(pedido))
+    return Response(_pedido_json(pedido, request.user))
 
 
 @api_view(["POST"])

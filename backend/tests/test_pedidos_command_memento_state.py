@@ -204,8 +204,8 @@ def test_api_lote(api, pedido):
     assert [x["ok"] for x in r.data] == [True, True]
 
 
-def test_api_cliente_no_puede_procesar(productos, pedido):
+def test_api_cliente_no_puede_procesar_pedido_ajeno(productos, pedido):
     cliente = Usuario.objects.create_user("cli", password="clave12345", rol=Rol.CLIENTE)
     api = APIClient()
     api.force_authenticate(cliente)
-    assert api.post(f"/api/pedidos/{pedido.id}/procesar/").status_code == 403
+    assert api.post(f"/api/pedidos/{pedido.id}/procesar/").status_code == 404   # ni siquiera lo ve

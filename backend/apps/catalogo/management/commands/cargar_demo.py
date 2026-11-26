@@ -1,5 +1,7 @@
-"""Carga usuarios por rol (incluido admin), productos y pasarelas de demostración.
+"""Carga usuarios por rol (incluido admin), productos, pasarelas y pedidos de demostración.
 Uso: python manage.py cargar_demo   (clave de todos: demo12345)
+Los pedidos de ejemplo se crean solo si la base todavía no tiene pedidos, y se
+generan con los mismos comandos de la aplicación (Command, State, Adapter, Observer).
 """
 from decimal import Decimal
 
@@ -66,4 +68,40 @@ class Command(BaseCommand):
             )
 
         ServicioPagos.sincronizar_configuracion()
-        self.stdout.write(self.style.SUCCESS("Datos demo cargados. Clave de usuarios: demo12345"))
+        creados = self._pedidos_de_ejemplo()
+        self.stdout.write(self.style.SUCCESS(
+            f"Datos demo cargados ({creados} pedidos de ejemplo). Clave de usuarios: demo12345"))
+
+    def _pedidos_de_ejemplo(self) -> int:
+        from apps.pedidos.comandos import (AplicarDescuentoComando, CancelarPedidoComando,
+                                           CrearPedidoComando, PagarPedidoComando, ProcesarPedidoComando)
+        from apps.pedidos.invocador import InvocadorPedidos
+        from apps.pedidos.models import Pedido
+
+        if Pedido.objects.exists():
+            return 0
+        inv = InvocadorPedidos()
+        vendedor = Usuario.objects.get(username="vendedor")
+        cliente = Usuario.objects.get(username="cliente")
+        p = {c: Producto.objects.get(codigo=c) for c in ("P002", "P006", "P007", "P009", "P013", "P017", "P014")}
+
+        # (cliente, ítems, descuento, pasarela de pago, estado final)
+        ejemplos = [
+            (cliente, [(p["P002"], 2), (p["P017"], 1)], None, ("YAPE", {"celular": "987654321"}), "PAGADO"),
+            (cliente, [(p["P013"], 1)], 10, ("PAYPAL", {"email": "luis@correo.com"}), "PAGADO"),
+            (vendedor, [(p["P009"], 2)], None, ("PLIN", {"celular": "912345678"}), "PAGADO"),
+            (vendedor, [(p["P006"], 3)], 5, None, "PROCESADO"),
+            (cliente, [(p["P007"], 4)], None, None, "CREADO"),
+            (vendedor, [(p["P014"], 1)], None, None, "CANCELADO"),
+        ]
+        for dueno, items, descuento, pago, final in ejemplos:
+            pedido = inv.ejecutar(CrearPedidoComando(items, cliente=dueno, usuario=dueno))
+            if descuento:
+                inv.ejecutar(AplicarDescuentoComando(pedido, descuento, vendedor))
+            if final in ("PROCESADO", "PAGADO"):
+                inv.ejecutar(ProcesarPedidoComando(pedido, vendedor))
+            if pago:
+                inv.ejecutar(PagarPedidoComando(pedido, pago[0], pago[1], dueno))
+            if final == "CANCELADO":
+                inv.ejecutar(CancelarPedidoComando(pedido, vendedor))
+        return len(ejemplos)

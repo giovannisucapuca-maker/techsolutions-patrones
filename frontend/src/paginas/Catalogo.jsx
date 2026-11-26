@@ -4,14 +4,17 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { useAuth } from "../context/AuthContext";
 import { confirmar, error, exito, toast } from "../servicios/alertas";
 import { api } from "../servicios/api";
 import { soles } from "../servicios/formato";
+import { pedirDatosPago } from "../servicios/pago";
 
 const FILTROS_INICIALES = { q: "", categoria: "", orden: "nombre", disponibles: false, precio_min: "", precio_max: "" };
 
 export default function Catalogo() {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
   const [filtros, setFiltros] = useState(FILTROS_INICIALES);
   const [busqueda, setBusqueda] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -74,7 +77,24 @@ export default function Catalogo() {
         items: items.map((i) => ({ producto_id: i.producto.id, cantidad: i.cantidad })),
       });
       setCarrito({});
-      await exito(`El pedido ${pedido.codigo} fue registrado en estado CREADO.`, "Pedido creado");
+      if (!usuario.permisos.gestiona_pedidos) {
+        // Cliente: se ofrece pagar en el mismo momento (confirmar + pagar)
+        const pagarAhora = await confirmar(`Tu pedido ${pedido.codigo} fue creado por ${soles(pedido.total)}. ¿Deseas pagarlo ahora?`,
+                                           "¡Pedido creado!", "Sí, pagar ahora");
+        if (pagarAhora) {
+          const datos = await pedirDatosPago(pedido.total);
+          if (datos) {
+            try {
+              const r = await api.post(`/pedidos/${pedido.id}/checkout/`, datos);
+              await exito(`Boleta ${r.pago.comprobante} · Referencia ${r.pago.referencia}`, "¡Pago aprobado!");
+            } catch (e) {
+              await error(`${e.message}. Puedes reintentar el pago desde "Mis pedidos".`, "Pago rechazado");
+            }
+          }
+        }
+      } else {
+        await exito(`El pedido ${pedido.codigo} fue registrado en estado CREADO.`, "Pedido creado");
+      }
       navigate("/pedidos", { state: { abrir: pedido.id } });
     } catch (e) {
       error(e.message);

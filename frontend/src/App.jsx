@@ -9,6 +9,7 @@ import Inventario from "./paginas/Inventario";
 import Login from "./paginas/Login";
 import Panel from "./paginas/Panel";
 import Pedidos from "./paginas/Pedidos";
+import Perfil from "./paginas/Perfil";
 import Reportes from "./paginas/Reportes";
 
 function SoloAdmin({ children }) {
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/pedidos" element={<Pedidos />} />
         <Route path="/inventario" element={<Inventario />} />
         <Route path="/reportes" element={<Reportes />} />
+        <Route path="/perfil" element={<Perfil />} />
         <Route path="/configuracion" element={<SoloAdmin><Configuracion /></SoloAdmin>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

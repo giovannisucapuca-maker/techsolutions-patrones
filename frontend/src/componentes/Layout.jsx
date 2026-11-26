@@ -1,7 +1,7 @@
 // Estructura común: barra lateral (menú según el rol) + barra superior + contenido.
 // En pantallas pequeñas la barra lateral se oculta y se abre con el botón ☰.
 import { useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { confirmar } from "../servicios/alertas";
@@ -15,6 +15,7 @@ const MENU = [
   { ruta: "/pedidos", icono: "bi-receipt", texto: "Pedidos", permiso: null },
   { ruta: "/inventario", icono: "bi-box-seam", texto: "Inventario", permiso: "inventario_o_alertas" },
   { ruta: "/reportes", icono: "bi-graph-up", texto: "Reportes", permiso: null },
+  { ruta: "/perfil", icono: "bi-person-circle", texto: "Mi perfil", permiso: null },
   { ruta: "/configuracion", icono: "bi-gear", texto: "Configuración", permiso: "es_admin" },
 ];
 
@@ -77,13 +78,13 @@ export default function Layout() {
           </div>
           <div className="ms-auto d-flex align-items-center gap-3">
             {usuario.permisos.recibe_alertas && <Campana />}
-            <div className="d-flex align-items-center gap-2">
+            <Link to="/perfil" className="d-flex align-items-center gap-2 text-decoration-none text-reset" title="Mi perfil">
               <div className="ts-avatar">{iniciales(usuario.nombre)}</div>
               <div className="d-none d-sm-block lh-sm">
                 <div className="small fw-semibold">{usuario.nombre}</div>
                 <div className="small text-muted">{usuario.rol_nombre}</div>
               </div>
-            </div>
+            </Link>
           </div>
         </header>
 
