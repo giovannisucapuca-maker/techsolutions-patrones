@@ -163,9 +163,10 @@ COMANDOS = {
     "aplicar_descuento": lambda pedido, datos, usuario: AplicarDescuentoComando(
         pedido, datos.get("porcentaje", 0), usuario),
     "cancelar": lambda pedido, datos, usuario: CancelarPedidoComando(pedido, usuario),
+    # Los datos de pago pasan tal cual al adaptador (celular, email, token de tarjeta...)
     "pagar": lambda pedido, datos, usuario: PagarPedidoComando(
         pedido, str(datos.get("pasarela", "")),
-        {"celular": str(datos.get("celular", "")), "email": str(datos.get("email", ""))}, usuario),
+        {k: v for k, v in datos.items() if k not in ("pasarela", "pedido_id", "accion")}, usuario),
 }
 
 

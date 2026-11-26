@@ -1,7 +1,3 @@
-"""
-Configuración del backend TechSolutions – Plataforma de Gestión Empresarial.
-Los valores sensibles se leen desde el archivo .env (ver .env.example).
-"""
 import os
 from pathlib import Path
 
@@ -12,7 +8,7 @@ load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "clave-solo-desarrollo")
 DEBUG = os.getenv("DJANGO_DEBUG", "True") == "True"
-ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -21,11 +17,9 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Librerías externas
     "rest_framework",
     "rest_framework.authtoken",
     "corsheaders",
-    # Apps del proyecto
     "apps.usuarios",
     "apps.catalogo",
     "apps.pagos",
@@ -93,14 +87,11 @@ else:
         }
     }
 
-# Usuario personalizado con rol de negocio
 AUTH_USER_MODEL = "usuarios.Usuario"
-
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
 ]
 
-# API REST: autenticación por token (la usará el frontend React)
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
@@ -109,13 +100,16 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
 
-# CORS: permite que React (Vite, puerto 5173) llame a la API
 CORS_ALLOWED_ORIGINS = [os.getenv("FRONTEND_URL", "http://localhost:5173"), "http://127.0.0.1:5173"]
 
 LANGUAGE_CODE = "es-pe"
 TIME_ZONE = "America/Lima"
 USE_I18N = True
 USE_TZ = True
-
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ---------- Mercado Pago (Checkout API, modo prueba) ----------
+# Las llaves se ponen en el .env. Sin llaves, la pasarela queda "no configurada".
+MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "")
+MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "")

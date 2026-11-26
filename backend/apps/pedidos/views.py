@@ -56,8 +56,11 @@ def _pedidos_visibles(usuario):
 
 
 def _datos_pago(request) -> tuple[str, dict]:
-    return (str(request.data.get("pasarela", "")),
-            {"celular": str(request.data.get("celular", "")), "email": str(request.data.get("email", ""))})
+    """Separa la pasarela de sus datos. Los datos se pasan TAL CUAL al adaptador:
+    cada pasarela pide lo suyo (celular, email, token de tarjeta...) y esta vista
+    no necesita cambiar cuando se agrega una nueva (Variaciones Protegidas)."""
+    datos = {k: v for k, v in request.data.items() if k != "pasarela"}
+    return str(request.data.get("pasarela", "")), datos
 
 
 def _solo_gestores(request):

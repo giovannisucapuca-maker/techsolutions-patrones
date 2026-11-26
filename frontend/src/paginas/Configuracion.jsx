@@ -7,7 +7,7 @@ import { confirmar, error, exito, toast } from "../servicios/alertas";
 import { api } from "../servicios/api";
 import { fecha, soles } from "../servicios/formato";
 
-const ICONOS_PASARELA = { PAYPAL: "bi-paypal", YAPE: "bi-phone", PLIN: "bi-phone-vibrate" };
+const ICONOS_PASARELA = { PAYPAL: "bi-paypal", YAPE: "bi-phone", PLIN: "bi-phone-vibrate", MERCADOPAGO: "bi-credit-card-2-front" };
 
 function Pasarelas() {
   const [pasarelas, setPasarelas] = useState([]);
@@ -37,12 +37,17 @@ function Pasarelas() {
       </div>
       <div className="row g-3 mb-3">
         {pasarelas.map((p) => (
-          <div className="col-md-4" key={p.codigo}>
+          <div className="col-md-6 col-xl-3" key={p.codigo}>
             <div className={`border rounded-3 p-3 d-flex justify-content-between align-items-center ${p.habilitada ? "border-success" : ""}`}>
               <div>
                 <i className={`bi ${ICONOS_PASARELA[p.codigo] || "bi-wallet2"} fs-4 me-2`}></i>
                 <span className="fw-semibold">{p.nombre}</span>
                 <div className={`small ${p.habilitada ? "text-success" : "text-muted"}`}>{p.habilitada ? "Habilitada" : "Deshabilitada"}</div>
+                {!p.configurada && (
+                  <div className="small text-warning-emphasis" title="Agrega sus llaves en backend/.env y reinicia el servidor">
+                    <i className="bi bi-exclamation-triangle me-1"></i>Falta configurar llaves
+                  </div>
+                )}
               </div>
               <div className="form-check form-switch fs-4 mb-0">
                 <input className="form-check-input" type="checkbox" checked={p.habilitada} onChange={() => cambiar(p)} />

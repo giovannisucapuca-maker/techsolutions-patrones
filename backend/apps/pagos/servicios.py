@@ -30,7 +30,10 @@ class ServicioPagos:
     def listar_pasarelas(cls, solo_habilitadas: bool = False):
         cls.sincronizar_configuracion()
         qs = ConfiguracionPasarela.objects.all()
-        return qs.filter(habilitada=True) if solo_habilitadas else qs
+        if not solo_habilitadas:
+            return qs
+        # Al cliente solo se le ofrecen las habilitadas y que tengan sus llaves configuradas
+        return [c for c in qs.filter(habilitada=True) if RegistroPasarelas.esta_configurada(c.codigo)]
 
     @staticmethod
     def cambiar_estado(codigo: str, habilitada: bool) -> ConfiguracionPasarela:
@@ -45,6 +48,8 @@ class ServicioPagos:
         cls.sincronizar_configuracion()
         if not ConfiguracionPasarela.objects.filter(codigo=codigo, habilitada=True).exists():
             raise PasarelaNoDisponible(f"La pasarela {codigo} no está habilitada")
+        if not RegistroPasarelas.esta_configurada(codigo):
+            raise PasarelaNoDisponible(f"La pasarela {codigo} no está configurada (faltan sus llaves en el .env)")
 
         pasarela = RegistroPasarelas.obtener(codigo)          # adaptador concreto
         resultado = pasarela.procesar(SolicitudPago(pedido_id, Decimal(monto), datos_cliente))

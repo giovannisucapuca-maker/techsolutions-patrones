@@ -2,14 +2,24 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from .adaptadores import RegistroPasarelas
 from .models import ConfiguracionPasarela, Transaccion
 
 
 class PasarelaSerializer(serializers.ModelSerializer):
+    configurada = serializers.SerializerMethodField()
+    datos_publicos = serializers.SerializerMethodField()
+
     class Meta:
         model = ConfiguracionPasarela
-        fields = ["codigo", "nombre", "habilitada", "actualizado"]
+        fields = ["codigo", "nombre", "habilitada", "configurada", "datos_publicos", "actualizado"]
         read_only_fields = ["codigo", "nombre", "actualizado"]
+
+    def get_configurada(self, obj) -> bool:
+        return RegistroPasarelas.esta_configurada(obj.codigo)
+
+    def get_datos_publicos(self, obj) -> dict:
+        return RegistroPasarelas.datos_publicos(obj.codigo)
 
 
 class SolicitudPagoSerializer(serializers.Serializer):
