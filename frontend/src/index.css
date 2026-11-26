@@ -1,7 +1,14 @@
+/* ================= Tema TechSolutions ================= */
 :root {
   --ts-primario: #1d3557;
+  --ts-primario-2: #457b9d;
   --ts-acento: #e63946;
   --ts-fondo: #f4f6fa;
+  --ts-borde: #e5e9f0;
+  --ts-texto-suave: #6b7280;
+  --bs-primary: #1d4ed8;
+  --bs-primary-rgb: 29, 78, 216;
+  --bs-body-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 body {
@@ -9,45 +16,108 @@ body {
   min-height: 100vh;
 }
 
-/* ---------- Barra lateral ---------- */
+.btn { border-radius: 0.6rem; }
+.btn-primary { --bs-btn-bg: #1d4ed8; --bs-btn-border-color: #1d4ed8; --bs-btn-hover-bg: #1e40af; --bs-btn-hover-border-color: #1e40af; }
+.form-control, .form-select { border-radius: 0.6rem; }
+.table > thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ts-texto-suave); font-weight: 600; }
+.ts-marca { font-size: 1.1rem; letter-spacing: 0.3px; }
+
+/* ================= Barra lateral ================= */
 .ts-sidebar {
   width: 240px;
   flex-shrink: 0;
   min-height: 100vh;
-  background: var(--ts-primario);
+  background: linear-gradient(180deg, #1d3557 0%, #162a45 100%);
+  position: sticky;
+  top: 0;
+  height: 100vh;
 }
 .ts-sidebar .nav-link {
-  color: rgba(255, 255, 255, 0.75);
-  border-radius: 0.5rem;
+  color: rgba(255, 255, 255, 0.72);
+  border-radius: 0.6rem;
   padding: 0.6rem 0.9rem;
+  transition: background 0.15s, color 0.15s;
 }
-.ts-sidebar .nav-link:hover,
-.ts-sidebar .nav-link.active {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+.ts-sidebar .nav-link:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.ts-sidebar .nav-link.active { color: #fff; background: rgba(255, 255, 255, 0.16); box-shadow: inset 3px 0 0 var(--ts-acento); }
+
+/* En pantallas pequeñas la barra lateral es un panel deslizable */
+@media (max-width: 991.98px) {
+  .ts-sidebar {
+    position: fixed;
+    left: 0;
+    z-index: 1045;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  .ts-sidebar.abierto { transform: translateX(0); }
 }
-.ts-marca {
-  font-weight: 700;
-  letter-spacing: 0.5px;
+.ts-fondo-menu { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 1040; }
+
+/* ================= Barra superior ================= */
+.ts-topbar {
+  height: 64px;
+  background: #fff;
+  border-bottom: 1px solid var(--ts-borde);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+.ts-avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #dbeafe; color: #1e3a8a; font-weight: 700; font-size: 0.85rem;
+}
+.ts-desplegable {
+  position: absolute; right: 0; top: calc(100% + 8px);
+  width: 340px; max-width: 90vw;
+  background: #fff; border-radius: 0.8rem; border: 1px solid var(--ts-borde);
+  z-index: 1050; overflow: hidden;
 }
 
-/* ---------- Tarjetas del panel ---------- */
+/* ================= Tarjetas ================= */
 .ts-tarjeta {
-  border: 0;
+  border: 1px solid var(--ts-borde);
   border-radius: 1rem;
-  box-shadow: 0 2px 10px rgba(29, 53, 87, 0.08);
+  box-shadow: 0 1px 3px rgba(29, 53, 87, 0.06);
+  background: #fff;
 }
+a .ts-tarjeta { transition: transform 0.15s, box-shadow 0.15s; }
+a:hover .ts-tarjeta { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(29, 53, 87, 0.1); }
 .ts-icono {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-size: 1.4rem;
+  width: 48px; height: 48px; border-radius: 12px;
+  display: grid; place-items: center; font-size: 1.4rem; flex-shrink: 0;
+}
+.ts-hero {
+  background: linear-gradient(120deg, #1d3557 0%, #457b9d 100%);
+  color: #fff;
+  border-radius: 1rem;
 }
 
-/* ---------- Login ---------- */
+/* ================= Gráfico de barras horizontales ================= */
+.ts-barras { display: flex; flex-direction: column; gap: 10px; }
+.ts-barra-fila { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; }
+.ts-barra-etiqueta { font-size: 0.85rem; color: #374151; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-barra-pista { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; }
+.ts-barra { height: 14px; background: #1d4ed8; border-radius: 0 4px 4px 0; transition: opacity 0.15s; }
+.ts-barra-fila:hover .ts-barra { opacity: 0.8; }
+.ts-barra-fila.activa .ts-barra-etiqueta { font-weight: 600; }
+.ts-barra-valor { font-size: 0.85rem; font-weight: 600; color: #111827; white-space: nowrap; }
+.ts-tooltip {
+  position: absolute; left: 0; bottom: 100%; margin-bottom: 4px;
+  background: #111827; color: #fff; font-size: 0.75rem;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; pointer-events: none;
+}
+
+/* ================= Estado vacío ================= */
+.ts-vacio {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  color: var(--ts-texto-suave); padding: 2rem 1rem; text-align: center;
+}
+.ts-vacio i { font-size: 2rem; opacity: 0.6; }
+
+/* ================= Login ================= */
 .ts-login {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1d3557 0%, #457b9d 100%);
+  background: radial-gradient(circle at 20% 20%, #457b9d 0%, #1d3557 55%, #0f1f35 100%);
 }

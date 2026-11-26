@@ -4,6 +4,7 @@
 // reporte vino de la CACHÉ o se calculó en ese momento.
 import { useCallback, useEffect, useState } from "react";
 
+import GraficoBarras from "../componentes/GraficoBarras";
 import { accesoDenegado, error, toast } from "../servicios/alertas";
 import { api } from "../servicios/api";
 import { fecha, soles } from "../servicios/formato";
@@ -106,12 +107,18 @@ export default function Reportes() {
           <div className="card ts-tarjeta mb-3"><div className="card-body">
             <h2 className="h6">{reporte.titulo} · por pasarela</h2>
             {reporte.por_pasarela.length === 0 ? <p className="text-muted mb-0">Aún no hay pagos aprobados en el periodo.</p> : (
+              <>
+              <div className="mb-4" style={{ maxWidth: 640 }}>
+                <GraficoBarras formato={soles} datos={reporte.por_pasarela.map((f) => ({
+                  etiqueta: f.pasarela, valor: Number(f.total), detalle: `${f.cantidad} pago(s) aprobados` }))} />
+              </div>
               <table className="table mb-0">
                 <thead><tr><th>Pasarela</th><th className="text-center">Operaciones</th><th className="text-end">Total</th></tr></thead>
                 <tbody>{reporte.por_pasarela.map((f) => (
                   <tr key={f.pasarela}><td>{f.pasarela}</td><td className="text-center">{f.cantidad}</td><td className="text-end">{soles(f.total)}</td></tr>
                 ))}</tbody>
               </table>
+              </>
             )}
           </div></div>
         </>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 
+import Logo from "../componentes/Logo";
 import { useAuth } from "../context/AuthContext";
 import { error, toast } from "../servicios/alertas";
 
@@ -34,9 +35,9 @@ export default function Login() {
     <div className="ts-login d-flex align-items-center justify-content-center p-3">
       <div className="card ts-tarjeta p-4" style={{ maxWidth: 400, width: "100%" }}>
         <div className="text-center mb-4">
-          <i className="bi bi-building-gear fs-1 text-primary"></i>
-          <h1 className="h4 mt-2 mb-0">TechSolutions</h1>
-          <small className="text-muted">Plataforma de gestión empresarial</small>
+          <Logo tamano={48} conTexto={false} />
+          <h1 className="h4 mt-3 mb-0">Tech<b>Solutions</b></h1>
+          <small className="text-muted">Plataforma de gestión empresarial para pymes</small>
         </div>
 
         <form onSubmit={enviar}>
