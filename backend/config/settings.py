@@ -101,13 +101,25 @@ REST_FRAMEWORK = {
 }
 
 CORS_ALLOWED_ORIGINS = [os.getenv("FRONTEND_URL", "http://localhost:5173"), "http://127.0.0.1:5173"]
-CORS_EXPOSE_HEADERS = ["Content-Disposition"]   # el navegador puede leer el nombre de los archivos descargados
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]
+CSRF_TRUSTED_ORIGINS = [o for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o]   # el navegador puede leer el nombre de los archivos descargados
 
 LANGUAGE_CODE = "es-pe"
 TIME_ZONE = "America/Lima"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"                     # python manage.py collectstatic (producción)
+
+# Frontend React ya compilado (npm run build). En producción Django entrega la
+# aplicación en la misma dirección que la API: /api/... y el resto, React.
+FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
+
+if not DEBUG:                                              # ajustes de seguridad en producción
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Mercado Pago (Checkout API, modo prueba). Sin llaves, la pasarela queda "no configurada".
@@ -117,3 +129,5 @@ MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "")
 # ---------- Consulta de DNI (Decolecta · datos RENIEC) ----------
 # Sin token se usa un servicio SIMULADO con DNIs de demostración.
 DECOLECTA_TOKEN = os.getenv("DECOLECTA_TOKEN", "")
+APIPERU_TOKEN = os.getenv("APIPERU_TOKEN", "")          # apiperu.dev (permitido en PythonAnywhere gratuito)
+DNI_PROVEEDOR = os.getenv("DNI_PROVEEDOR", "")          # "decolecta" | "apiperu" | vacío = automático

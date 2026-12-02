@@ -1,6 +1,6 @@
 # TechSolutions · Plataforma de Gestión Empresarial para Pymes
 
-Aplicación web que reúne en un solo sistema **ventas, pagos, inventario, reportes financieros, precios, catálogo y usuarios** para pequeñas y medianas empresas del Perú. Está construida con **Django REST Framework + React + MySQL**, aplica **8 patrones de diseño GoF** y los **9 patrones GRASP**, se conecta con **APIs externas reales** (Mercado Pago y RENIEC vía Decolecta) y cuenta con **183 pruebas unitarias automatizadas**.
+Aplicación web que reúne en un solo sistema **ventas, pagos, inventario, reportes financieros, precios, catálogo y usuarios** para pequeñas y medianas empresas del Perú. Está construida con **Django REST Framework + React + MySQL**, aplica **8 patrones de diseño GoF** y los **9 patrones GRASP**, se conecta con **APIs externas reales** (Mercado Pago y RENIEC vía Decolecta) y cuenta con **195 pruebas unitarias automatizadas**.
 
 > Evaluación final · **Patrones de Diseño de Software** · Escuela de Tecnología **Zegel** · 2026
 > Docente: **Jacobo Huamán Pedro Martín**
@@ -35,6 +35,7 @@ Aplicación web que reúne en un solo sistema **ventas, pagos, inventario, repor
 15. [Seguridad](#15-seguridad)
 16. [Problemas encontrados y soluciones](#16-problemas-encontrados-y-soluciones)
 17. [Control de versiones](#17-control-de-versiones)
+18. [Despliegue en PythonAnywhere](#18-despliegue-en-pythonanywhere)
 
 ---
 
@@ -156,7 +157,7 @@ flowchart LR
 | | requests | 2.x | Consulta de DNI a Decolecta |
 | | reportlab · openpyxl | 5.x · 3.1 | Boleta y reportes en PDF · reportes en Excel |
 | Base de datos | MySQL + `mysqlclient` | 8.0 o superior | Datos del sistema |
-| Pruebas | pytest + pytest-django | 9.x / 4.x | 183 pruebas automatizadas |
+| Pruebas | pytest + pytest-django | 9.x / 4.x | 195 pruebas automatizadas |
 | Frontend | React + Vite | 19 / 8 | Interfaz web |
 | | React Router | 7 | Navegación entre pantallas |
 | | Bootstrap + Bootstrap Icons | 5.3 / 1.13 | Diseño adaptable |
@@ -183,7 +184,7 @@ techsolutions-patrones/
 │   │   ├── pedidos/                 # Pedidos · COMMAND + MEMENTO + STATE · boleta PDF
 │   │   └── precios/                 # Políticas de precios · STRATEGY
 │   ├── config/                      # settings.py, urls.py
-│   ├── tests/                       # 183 pruebas (pytest)
+│   ├── tests/                       # 195 pruebas (pytest)
 │   ├── .env.example                 # Plantilla de variables (sin claves)
 │   ├── requirements.txt
 │   └── manage.py
@@ -321,7 +322,15 @@ Las dos integraciones son **opcionales**. Sin sus claves, el sistema funciona ig
 
 Los datos de la tarjeta **nunca pasan por nuestro servidor**: el formulario oficial de Mercado Pago los convierte en un *token* de un solo uso.
 
-### Decolecta (consulta de DNI · RENIEC)
+### Consulta de DNI · RENIEC (dos proveedores intercambiables)
+Hay **dos adaptadores** con la misma interfaz (`ConsultaDNI`); se elige con `DNI_PROVEEDOR` en el `.env`:
+
+| Proveedor | Variables | Nota |
+|---|---|---|
+| **APIPeru** | `DNI_PROVEEDOR=apiperu` · `APIPERU_TOKEN=...` | Token en apiperu.dev → *Api Tokens*. **Es el que se usa en PythonAnywhere** (está en su lista de sitios permitidos) |
+| **Decolecta** | `DNI_PROVEEDOR=decolecta` · `DECOLECTA_TOKEN=...` | Token en decolecta.com/profile |
+
+#### Decolecta
 1. Regístrate en https://decolecta.com/profile y copia tu token.
 2. Agrégalo en `backend/.env`:
    ```
@@ -343,7 +352,7 @@ Sin token se usan estos DNI ficticios de demostración: `70000001` a `70000005`.
 cd backend
 pytest
 ```
-Resultado: **183 passed**. Con MySQL, pytest crea y borra sola una base temporal llamada `test_techsolutions`. Las APIs externas se prueban con **dobles simulados**, así que las pruebas no necesitan internet ni claves.
+Resultado: **195 passed**. Con MySQL, pytest crea y borra sola una base temporal llamada `test_techsolutions`. Las APIs externas se prueban con **dobles simulados**, así que las pruebas no necesitan internet ni claves.
 
 | Archivo | Pruebas | Qué verifica |
 |---|---|---|
@@ -357,7 +366,8 @@ Resultado: **183 passed**. Con MySQL, pytest crea y borra sola una base temporal
 | `test_precios_strategy.py` | 15 | Tres estrategias, cambio en tiempo de ejecución, estrategia nueva, RF10 |
 | `test_catalogo_iterator.py` | 16 | Paginación, filtros, orden, colección oculta, máximo 2 consultas por página |
 | `test_cliente_y_perfil.py` | 14 | Compra del cliente (solo sus pedidos), perfil y cambio de contraseña |
-| `test_clientes_dni.py` | 15 | Adapter Decolecta, Proxy con caché, registro de cliente, venta con responsable |
+| `test_clientes_dni.py` | 22 | Adapters Decolecta y APIPeru, fábrica según el `.env`, Proxy con caché, registro de cliente, venta con responsable |
+| `test_frontend_produccion.py` | 5 | Django entrega el build de React en producción sin atrapar la API |
 | `test_gestion_usuarios.py` | 17 | Crear, editar rol, activar o desactivar, restablecer clave y reglas de seguridad |
 | `test_usuarios.py` · `test_catalogo.py` · `test_auth.py` | 16 | Roles y permisos, stock mínimo, login por token |
 
@@ -434,6 +444,7 @@ Todas las rutas, salvo el login, requieren la cabecera `Authorization: Token <to
 | Mercado Pago anunció que su API de Payments será descontinuada | Gracias al Adapter, solo habría que cambiar `MercadoPagoAdapter`; el resto del sistema no se toca |
 | Sin internet o sin claves, las pruebas fallaban | Las APIs externas se prueban con dobles simulados y el sistema tiene modo de demostración |
 | El navegador no leía el nombre de los archivos descargados | Se expuso la cabecera `Content-Disposition` en la configuración CORS |
+| En PythonAnywhere gratuito la API de Decolecta está bloqueada (solo se permite una lista de sitios) | Se agregó `ApiPeruAdapter` (apiperu.dev sí está permitido) y se cambia con `DNI_PROVEEDOR`, sin tocar el resto: **Adapter** + Variaciones protegidas |
 | Error `Access denied` al conectar con MySQL | La contraseña va en `backend/.env` y se reinicia el servidor después de cambiarla |
 
 ---
@@ -448,6 +459,30 @@ Todas las rutas, salvo el login, requieren la cabecera `Authorization: Token <to
 ```bash
 git log --oneline     # historial de la evolución del proyecto
 ```
+
+---
+
+## 18. Despliegue en PythonAnywhere
+
+En producción **Django entrega todo desde una sola dirección**: `/api/...` es la API, `/admin/` el panel y cualquier otra ruta es la aplicación React ya compilada (`frontend/dist`).
+
+1. **En tu PC:** compila React (usa `frontend/.env.production` → `VITE_API_URL=/api`) y sube el build:
+   ```bash
+   cd frontend && npm run build && cd ..
+   git add . && git commit -m "build: frontend para produccion" && git push
+   ```
+2. **Consola Bash de PythonAnywhere:**
+   ```bash
+   git clone https://github.com/giovannisucapuca-maker/techsolutions-patrones.git
+   mkvirtualenv --python=/usr/bin/python3.12 techsolutions-venv
+   cd techsolutions-patrones/backend && pip install -r requirements.txt
+   ```
+3. **Pestaña Databases:** crea la base `techsolutions` (queda como `USUARIO$techsolutions`).
+4. **Crea `backend/.env`** en el servidor con `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS=USUARIO.pythonanywhere.com`, `CSRF_TRUSTED_ORIGINS=https://USUARIO.pythonanywhere.com`, `DB_HOST=USUARIO.mysql.pythonanywhere-services.com`, `DB_NAME=USUARIO$techsolutions` y las claves.
+5. `python manage.py migrate && python manage.py cargar_demo && python manage.py collectstatic --noinput`
+6. **Pestaña Web:** *Manual configuration* (Python 3.12), virtualenv `/home/USUARIO/.virtualenvs/techsolutions-venv`, archivo WSGI apuntando a `backend` y `config.settings`, archivos estáticos `/static/` → `backend/staticfiles` y `/assets/` → `frontend/dist/assets`, **Force HTTPS** y **Reload**.
+
+**Para actualizar:** en tu PC `npm run build` + `git push`; en PythonAnywhere `git pull`, `migrate`, `collectstatic` y **Reload**.
 
 ---
 

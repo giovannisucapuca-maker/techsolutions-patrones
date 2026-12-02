@@ -1,5 +1,6 @@
 # Python
 __pycache__/
+backend/staticfiles/
 *.pyc
 .venv/
 venv/
@@ -12,7 +13,7 @@ backend/.env
 
 # Node / Vite
 node_modules/
-dist/
+# frontend/dist SÍ se sube: PythonAnywhere no compila React, usa este build
 
 # Editor y sistema
 .vscode/

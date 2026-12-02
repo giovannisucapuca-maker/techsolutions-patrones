@@ -1,8 +1,8 @@
 """Consulta de DNI para registrar clientes al momento de la venta.
 
 Patrones:
-- ADAPTER: ConsultaDNI es la interfaz que usa el sistema. DecolectaAdapter
-  traduce la API externa (Decolecta, datos RENIEC) a DatosPersona;
+- ADAPTER: ConsultaDNI es la interfaz que usa el sistema. DecolectaAdapter y
+  ApiPeruAdapter traducen dos APIs externas distintas (datos RENIEC) a DatosPersona;
   ConsultaDNISimulada responde igual pero sin internet (demo y pruebas).
 - PROXY: ProxyConsultaDNI agrega caché (24 h) delante del servicio real:
   si se busca el mismo DNI otra vez, no se vuelve a llamar a la API.
@@ -82,6 +82,38 @@ class DecolectaAdapter(ConsultaDNI):
                             apellido_materno=(d.get("second_last_name") or "").title())
 
 
+class ApiPeruAdapter(ConsultaDNI):
+    """Adapter de APIPeru: POST /api/dni {"dni": "..."} (token Bearer).
+    Se usa el dominio apiperu.dev porque está permitido en el plan gratuito de PythonAnywhere."""
+    fuente = "RENIEC (APIPeru)"
+    URL = "https://apiperu.dev/api/dni"
+
+    def __init__(self, token: str, http=requests):
+        self.token = token
+        self.http = http
+
+    def consultar(self, dni: str) -> DatosPersona | None:
+        try:
+            r = self.http.post(self.URL, json={"dni": dni}, timeout=8,
+                               headers={"Authorization": f"Bearer {self.token}", "Accept": "application/json"})
+        except requests.RequestException as e:
+            raise ErrorConsultaDNI("No se pudo conectar con el servicio de DNI") from e
+        if r.status_code in (400, 404, 422):
+            return None
+        if r.status_code in (401, 402, 403):
+            raise ErrorConsultaDNI("Token de consulta DNI inválido o sin saldo")
+        if r.status_code != 200:
+            raise ErrorConsultaDNI(f"El servicio de DNI respondió con error {r.status_code}")
+        cuerpo = r.json()
+        d = cuerpo.get("data") or {}
+        if not cuerpo.get("success") or not d.get("nombres"):
+            return None
+        # Traducción: formato APIPeru -> DatosPersona (el mismo que devuelve Decolecta)
+        return DatosPersona(dni=str(d.get("numero") or dni), nombres=d["nombres"].title(),
+                            apellido_paterno=(d.get("apellido_paterno") or "").title(),
+                            apellido_materno=(d.get("apellido_materno") or "").title())
+
+
 class ConsultaDNISimulada(ConsultaDNI):
     """Responde con personas FICTICIAS de demostración (sin internet ni token)."""
     fuente = "Simulada (demo)"
@@ -117,6 +149,15 @@ class ProxyConsultaDNI(ConsultaDNI):
 
 
 def servicio_dni() -> ConsultaDNI:
-    """Fábrica: con token usa la API real; sin token, la simulada. Siempre detrás del Proxy."""
-    real = DecolectaAdapter(settings.DECOLECTA_TOKEN) if settings.DECOLECTA_TOKEN else ConsultaDNISimulada()
+    """Fábrica (GRASP Creador): elige el adaptador según el .env y lo envuelve en el Proxy.
+    - DNI_PROVEEDOR=apiperu   -> APIPeru (necesita APIPERU_TOKEN)
+    - DNI_PROVEEDOR=decolecta -> Decolecta (necesita DECOLECTA_TOKEN)
+    - sin DNI_PROVEEDOR: usa el primero que tenga token; si ninguno, el simulado."""
+    proveedor = settings.DNI_PROVEEDOR.lower()
+    if proveedor == "apiperu" or (not proveedor and settings.APIPERU_TOKEN and not settings.DECOLECTA_TOKEN):
+        real = ApiPeruAdapter(settings.APIPERU_TOKEN) if settings.APIPERU_TOKEN else ConsultaDNISimulada()
+    elif settings.DECOLECTA_TOKEN and proveedor in ("", "decolecta"):
+        real = DecolectaAdapter(settings.DECOLECTA_TOKEN)
+    else:
+        real = ConsultaDNISimulada()
     return ProxyConsultaDNI(real)

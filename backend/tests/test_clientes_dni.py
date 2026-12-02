@@ -8,7 +8,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.catalogo.models import Categoria, Producto
-from apps.usuarios.consulta_dni import (ConsultaDNISimulada, DecolectaAdapter, ErrorConsultaDNI,
+from apps.usuarios.consulta_dni import (ApiPeruAdapter, ConsultaDNISimulada, DecolectaAdapter, ErrorConsultaDNI,
                                          ProxyConsultaDNI, servicio_dni)
 from apps.usuarios.models import Rol, Usuario
 
@@ -52,6 +52,8 @@ class HttpFalso:
             raise self.error
         return self.respuesta
 
+    post = get
+
 
 DECOLECTA_OK = {"first_name": "ROXANA KARINA", "first_last_name": "DELGADO", "second_last_name": "HUAMANI",
                 "full_name": "DELGADO HUAMANI ROXANA KARINA", "document_number": "46027897"}
@@ -84,8 +86,44 @@ def test_proxy_guarda_en_cache_y_no_repite_la_consulta():
     assert len(http.llamadas) == 1
 
 
+# ---------- Adapter de APIPeru (segundo proveedor, misma interfaz) ----------
+
+APIPERU_OK = {"success": True, "code": "found", "data": {"numero": "44556677", "nombres": "JUAN CARLOS",
+              "apellido_paterno": "PEREZ", "apellido_materno": "GARCIA", "nombre_completo": "PEREZ GARCIA JUAN CARLOS"}}
+
+
+def test_apiperu_traduce_su_formato_al_mismo_datos_persona():
+    http = HttpFalso(RespuestaFalsa(200, APIPERU_OK))
+    persona = ApiPeruAdapter("T2", http).consultar("44556677")
+    assert persona.nombres == "Juan Carlos" and persona.apellidos == "Perez Garcia"
+    url, kwargs = http.llamadas[0]
+    assert url == "https://apiperu.dev/api/dni" and kwargs["json"] == {"dni": "44556677"}
+    assert kwargs["headers"]["Authorization"] == "Bearer T2"
+
+
+def test_apiperu_dni_inexistente_y_errores():
+    no_existe = {"success": False, "code": "document_not_found", "message": "El DNI no existe"}
+    assert ApiPeruAdapter("T", HttpFalso(RespuestaFalsa(404, no_existe))).consultar("11111111") is None
+    with pytest.raises(ErrorConsultaDNI):
+        ApiPeruAdapter("T", HttpFalso(RespuestaFalsa(503))).consultar("44556677")
+
+
+@pytest.mark.parametrize("proveedor, decolecta, apiperu, esperado", [
+    ("", "", "", ConsultaDNISimulada),
+    ("", "D", "", DecolectaAdapter),
+    ("", "", "A", ApiPeruAdapter),
+    ("apiperu", "D", "A", ApiPeruAdapter),
+    ("decolecta", "D", "A", DecolectaAdapter),
+])
+def test_la_fabrica_elige_el_adaptador_segun_el_env(settings, proveedor, decolecta, apiperu, esperado):
+    settings.DNI_PROVEEDOR, settings.DECOLECTA_TOKEN, settings.APIPERU_TOKEN = proveedor, decolecta, apiperu
+    servicio = servicio_dni()
+    assert isinstance(servicio, ProxyConsultaDNI) and isinstance(servicio.real, esperado)
+
+
 def test_sin_token_se_usa_el_servicio_simulado(settings):
     settings.DECOLECTA_TOKEN = ""
+    settings.APIPERU_TOKEN = ""
     servicio = servicio_dni()
     assert servicio.fuente == ConsultaDNISimulada.fuente
     assert servicio.consultar("70000002").apellidos == "Torres Huamán"
