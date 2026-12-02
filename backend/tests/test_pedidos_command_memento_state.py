@@ -179,7 +179,9 @@ def api(vendedor):
 
 def test_api_flujo_completo(api, productos):
     mouse, _ = productos
-    r = api.post("/api/pedidos/", {"items": [{"producto_id": mouse.id, "cantidad": 3}]}, format="json")
+    comprador = Usuario.objects.create_user("comprador", password="clave12345", rol=Rol.CLIENTE)
+    r = api.post("/api/pedidos/", {"cliente_id": comprador.id, "items": [{"producto_id": mouse.id, "cantidad": 3}]},
+                 format="json")
     assert r.status_code == 201 and r.data["acciones_permitidas"][0] == "agregar_item"
     pid = r.data["id"]
     r = api.post(f"/api/pedidos/{pid}/aplicar_descuento/", {"porcentaje": 10}, format="json")

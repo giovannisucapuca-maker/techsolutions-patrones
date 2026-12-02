@@ -4,13 +4,15 @@ GRASP Controlador: las vistas traducen HTTP a comandos y se los pasan
 al invocador. No contienen reglas de negocio: esas viven en los
 estados (State) y en los comandos (Command).
 """
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from apps.catalogo.models import Producto
-from apps.usuarios.models import Rol
+from apps.usuarios.models import Rol, Usuario
 
+from .boleta import generar_boleta_pdf
 from .comandos import CrearPedidoComando, PagarPedidoComando, ProcesarPedidoComando, crear_comando
 from .invocador import ERRORES_DE_NEGOCIO, InvocadorPedidos, NadaQueDeshacer
 from .models import Pedido, RegistroComando
@@ -31,10 +33,20 @@ def acciones_del_usuario(pedido: Pedido, usuario) -> list[str]:
     return []
 
 
+def responsable_de_venta(p: Pedido):
+    """Quién registró la venta. Si el cliente compró por su cuenta, no hay responsable."""
+    if p.creado_por_id and p.creado_por_id != p.cliente_id:
+        return p.creado_por
+    return None
+
+
 def _pedido_json(p: Pedido, usuario=None) -> dict:
+    responsable = responsable_de_venta(p)
     return {
         "id": p.id, "codigo": p.codigo, "estado": p.estado,
-        "cliente": str(p.cliente) if p.cliente else None,
+        "cliente": p.cliente.nombre_visible() if p.cliente else None,
+        "cliente_dni": p.cliente.dni if p.cliente else None,
+        "responsable": responsable.nombre_visible() if responsable else None,
         "items": [{"producto_id": i.producto_id, "producto": i.producto.nombre, "cantidad": i.cantidad,
                    "precio_unitario": str(i.precio_unitario), "subtotal": str(i.subtotal)}
                   for i in p.items.select_related("producto")],
@@ -51,7 +63,7 @@ def _pedido_json(p: Pedido, usuario=None) -> dict:
 
 
 def _pedidos_visibles(usuario):
-    qs = Pedido.objects.prefetch_related("items")
+    qs = Pedido.objects.select_related("cliente", "creado_por").prefetch_related("items")
     return qs if usuario.rol in GESTORES else qs.filter(cliente=usuario)
 
 
@@ -79,13 +91,21 @@ def pedidos(request):
             qs = qs.filter(estado=estado.upper())
         return Response([_pedido_json(p, request.user) for p in qs[:100]])
 
+    # El personal de ventas registra la venta A NOMBRE de un cliente y queda como responsable.
+    # El cliente que compra por su cuenta es su propio cliente (no se acepta cliente_id).
+    cliente = request.user
+    if request.user.rol in GESTORES:
+        cliente = Usuario.objects.filter(pk=request.data.get("cliente_id") or 0, rol=Rol.CLIENTE,
+                                         is_active=True).first()
+        if cliente is None:
+            return Response({"detail": "Selecciona el cliente al que se le vende (búscalo por DNI)"}, status=400)
     try:
         items = [(Producto.objects.get(pk=i["producto_id"], activo=True), int(i["cantidad"]))
                  for i in request.data.get("items", [])]
     except (Producto.DoesNotExist, KeyError, TypeError, ValueError):
         return Response({"detail": "Ítems inválidos"}, status=400)
     try:
-        pedido = invocador.ejecutar(CrearPedidoComando(items, usuario=request.user))
+        pedido = invocador.ejecutar(CrearPedidoComando(items, cliente=cliente, usuario=request.user))
     except ERRORES_DE_NEGOCIO as e:
         return Response({"detail": str(e)}, status=400)
     return Response(_pedido_json(pedido, request.user), status=201)
@@ -145,6 +165,18 @@ def checkout(request, pk):
     if not comando.resultado.aprobado:
         return Response({"detail": comando.resultado.mensaje, "pedido": _pedido_json(pedido, request.user)}, status=402)
     return Response(_pedido_json(pedido, request.user))
+
+
+@api_view(["GET"])
+def boleta(request, pk):
+    """GET /api/pedidos/<id>/boleta/ -> PDF de la boleta (solo pedidos PAGADOS).
+    El cliente descarga solo las suyas; los gestores, cualquiera."""
+    pedido = get_object_or_404(_pedidos_visibles(request.user), pk=pk)
+    if pedido.estado != "PAGADO":
+        return Response({"detail": "La boleta se emite cuando el pedido está pagado"}, status=400)
+    respuesta = HttpResponse(generar_boleta_pdf(pedido), content_type="application/pdf")
+    respuesta["Content-Disposition"] = f'attachment; filename="boleta_{pedido.comprobante}.pdf"'
+    return respuesta
 
 
 @api_view(["GET"])

@@ -12,6 +12,7 @@ from apps.pagos.servicios import ServicioPagos
 from apps.usuarios.models import Rol, Usuario
 
 CLAVE_DEMO = "demo12345"
+DNI_CLIENTE_DEMO = "70000001"     # coincide con la persona simulada del servicio de DNI
 
 USUARIOS = [
     ("admin", "Ana", "Administradora", Rol.ADMINISTRADOR),
@@ -19,7 +20,7 @@ USUARIOS = [
     ("contador", "Carla", "Contadora", Rol.CONTADOR),
     ("compras", "Carlos", "Compras", Rol.COMPRAS),
     ("vendedor", "Valeria", "Ventas", Rol.VENDEDOR),
-    ("cliente", "Luis", "Cliente", Rol.CLIENTE),
+    ("cliente", "Luis Alberto", "Ramírez Quispe", Rol.CLIENTE),
 ]
 
 PRODUCTOS = [
@@ -67,10 +68,30 @@ class Command(BaseCommand):
                           "stock": stock, "stock_minimo": minimo},
             )
 
+        cliente = Usuario.objects.get(username="cliente")
+        if not cliente.dni and not Usuario.objects.filter(dni=DNI_CLIENTE_DEMO).exists():
+            cliente.dni = DNI_CLIENTE_DEMO
+            cliente.save(update_fields=["dni"])
+
         ServicioPagos.sincronizar_configuracion()
         creados = self._pedidos_de_ejemplo()
+        corregidos = self._corregir_clientes_de_pedidos(cliente)
         self.stdout.write(self.style.SUCCESS(
-            f"Datos demo cargados ({creados} pedidos de ejemplo). Clave de usuarios: demo12345"))
+            f"Datos demo cargados ({creados} pedidos de ejemplo, {corregidos} pedidos corregidos). "
+            "Clave de usuarios: demo12345"))
+
+    @staticmethod
+    def _corregir_clientes_de_pedidos(cliente_demo) -> int:
+        """Pedidos antiguos registrados por el personal quedaron con el empleado como 'cliente'.
+        Se corrigen: el empleado pasa a ser el responsable y el cliente demo, el comprador."""
+        from apps.pedidos.models import Pedido
+        corregidos = 0
+        for p in Pedido.objects.select_related("cliente").exclude(cliente__rol=Rol.CLIENTE):
+            p.creado_por_id = p.creado_por_id or p.cliente_id
+            p.cliente = cliente_demo
+            p.save(update_fields=["cliente", "creado_por"])
+            corregidos += 1
+        return corregidos
 
     def _pedidos_de_ejemplo(self) -> int:
         from apps.pedidos.comandos import (AplicarDescuentoComando, CancelarPedidoComando,
@@ -94,8 +115,9 @@ class Command(BaseCommand):
             (cliente, [(p["P007"], 4)], None, None, "CREADO"),
             (vendedor, [(p["P014"], 1)], None, None, "CANCELADO"),
         ]
+        # Si los registró el vendedor, el cliente es Luis y el vendedor queda como responsable de venta
         for dueno, items, descuento, pago, final in ejemplos:
-            pedido = inv.ejecutar(CrearPedidoComando(items, cliente=dueno, usuario=dueno))
+            pedido = inv.ejecutar(CrearPedidoComando(items, cliente=cliente, usuario=dueno))
             if descuento:
                 inv.ejecutar(AplicarDescuentoComando(pedido, descuento, vendedor))
             if final in ("PROCESADO", "PAGADO"):

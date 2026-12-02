@@ -19,14 +19,14 @@ from rest_framework.response import Response
 def usuario_json(u) -> dict:
     return {
         "id": u.id, "username": u.username, "nombre": u.get_full_name() or u.username,
-        "first_name": u.first_name, "last_name": u.last_name, "email": u.email,
+        "first_name": u.first_name, "last_name": u.last_name, "email": u.email, "dni": u.dni,
         "fecha_registro": u.date_joined, "ultimo_acceso": u.last_login,
         "rol": u.rol, "rol_nombre": u.get_rol_display(),
         "permisos": {
             "ver_reportes": u.puede_ver_reportes_completos(),
             "recibe_alertas": u.recibe_alertas_stock(),
             "es_admin": u.es_administrador(),
-            "gestiona_pedidos": u.rol in {"ADMIN", "VENDEDOR", "GERENTE"},
+            "gestiona_pedidos": u.puede_vender(),
             "gestiona_inventario": u.rol in {"ADMIN", "COMPRAS"},
         },
     }

@@ -101,6 +101,7 @@ REST_FRAMEWORK = {
 }
 
 CORS_ALLOWED_ORIGINS = [os.getenv("FRONTEND_URL", "http://localhost:5173"), "http://127.0.0.1:5173"]
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]   # el navegador puede leer el nombre de los archivos descargados
 
 LANGUAGE_CODE = "es-pe"
 TIME_ZONE = "America/Lima"
@@ -109,7 +110,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# ---------- Mercado Pago (Checkout API, modo prueba) ----------
-# Las llaves se ponen en el .env. Sin llaves, la pasarela queda "no configurada".
+# Mercado Pago (Checkout API, modo prueba). Sin llaves, la pasarela queda "no configurada".
 MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "")
 MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "")
+
+# ---------- Consulta de DNI (Decolecta · datos RENIEC) ----------
+# Sin token se usa un servicio SIMULADO con DNIs de demostración.
+DECOLECTA_TOKEN = os.getenv("DECOLECTA_TOKEN", "")

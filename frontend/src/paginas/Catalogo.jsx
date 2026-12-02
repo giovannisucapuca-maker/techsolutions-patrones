@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import SelectorCliente from "../componentes/SelectorCliente";
 import { useAuth } from "../context/AuthContext";
 import { confirmar, error, exito, toast } from "../servicios/alertas";
 import { api } from "../servicios/api";
@@ -21,6 +22,8 @@ export default function Catalogo() {
   const [datos, setDatos] = useState(null);
   const [categorias, setCategorias] = useState([]);
   const [carrito, setCarrito] = useState({});   // { productoId: { producto, cantidad } }
+  const [cliente, setCliente] = useState(null);   // a quién se le vende (solo personal de ventas)
+  const vende = usuario.permisos.gestiona_pedidos;
 
   useEffect(() => {
     api.get("/catalogo/categorias/").then(setCategorias).catch(() => {});
@@ -69,31 +72,35 @@ export default function Catalogo() {
   const items = Object.values(carrito);
   const totalCarrito = items.reduce((s, i) => s + Number(i.producto.precio_final) * i.cantidad, 0);
 
+  // Cobrar en el momento: Confirmar + Pagar (checkout) con el diálogo de pasarelas
+  async function cobrar(pedido) {
+    const datos = await pedirDatosPago(pedido.total);
+    if (!datos) return;
+    try {
+      const r = await api.post(`/pedidos/${pedido.id}/checkout/`, datos);
+      await exito(`Boleta ${r.pago.comprobante} · Referencia ${r.pago.referencia}`, "¡Pago aprobado!");
+    } catch (e) {
+      await error(`${e.message}. Puedes reintentar el pago desde "Pedidos".`, "Pago rechazado");
+    }
+  }
+
   async function crearPedido() {
-    if (!(await confirmar(`Se creará un pedido con ${items.length} producto(s) por ${soles(totalCarrito)}.`,
+    if (vende && !cliente) return error("Primero busca y selecciona al cliente (por DNI o nombre).", "Falta el cliente");
+    const para = vende ? ` para ${cliente.nombre}` : "";
+    if (!(await confirmar(`Se creará un pedido${para} con ${items.length} producto(s) por ${soles(totalCarrito)}.`,
                           "¿Crear pedido?", "Sí, crear"))) return;
     try {
       const pedido = await api.post("/pedidos/", {
+        ...(vende ? { cliente_id: cliente.id } : {}),
         items: items.map((i) => ({ producto_id: i.producto.id, cantidad: i.cantidad })),
       });
       setCarrito({});
-      if (!usuario.permisos.gestiona_pedidos) {
-        // Cliente: se ofrece pagar en el mismo momento (confirmar + pagar)
-        const pagarAhora = await confirmar(`Tu pedido ${pedido.codigo} fue creado por ${soles(pedido.total)}. ¿Deseas pagarlo ahora?`,
-                                           "¡Pedido creado!", "Sí, pagar ahora");
-        if (pagarAhora) {
-          const datos = await pedirDatosPago(pedido.total);
-          if (datos) {
-            try {
-              const r = await api.post(`/pedidos/${pedido.id}/checkout/`, datos);
-              await exito(`Boleta ${r.pago.comprobante} · Referencia ${r.pago.referencia}`, "¡Pago aprobado!");
-            } catch (e) {
-              await error(`${e.message}. Puedes reintentar el pago desde "Mis pedidos".`, "Pago rechazado");
-            }
-          }
-        }
-      } else {
-        await exito(`El pedido ${pedido.codigo} fue registrado en estado CREADO.`, "Pedido creado");
+      setCliente(null);
+      const pregunta = vende
+        ? `Pedido ${pedido.codigo} de ${pedido.cliente} por ${soles(pedido.total)}. ¿Cobrar ahora?`
+        : `Tu pedido ${pedido.codigo} fue creado por ${soles(pedido.total)}. ¿Deseas pagarlo ahora?`;
+      if (await confirmar(pregunta, "¡Pedido creado!", vende ? "Sí, cobrar ahora" : "Sí, pagar ahora")) {
+        await cobrar(pedido);
       }
       navigate("/pedidos", { state: { abrir: pedido.id } });
     } catch (e) {
@@ -222,7 +229,8 @@ export default function Catalogo() {
         <div className="col-lg-4">
           <div className="card ts-tarjeta sticky-top" style={{ top: 16 }}>
             <div className="card-body">
-              <h2 className="h6"><i className="bi bi-cart3 me-1"></i>Nuevo pedido</h2>
+              <h2 className="h6"><i className="bi bi-cart3 me-1"></i>{vende ? "Nueva venta" : "Nuevo pedido"}</h2>
+              {vende && <SelectorCliente cliente={cliente} onCambiar={setCliente} />}
               {items.length === 0 && <p className="text-muted small mb-0">Agrega productos desde el catálogo.</p>}
               {items.map(({ producto, cantidad }) => (
                 <div key={producto.id} className="d-flex justify-content-between align-items-center border-bottom py-2">
@@ -242,9 +250,10 @@ export default function Catalogo() {
                   <div className="d-flex justify-content-between fw-semibold mt-3">
                     <span>Total</span><span>{soles(totalCarrito)}</span>
                   </div>
-                  <button className="btn btn-success w-100 mt-3" onClick={crearPedido}>
-                    <i className="bi bi-check2-circle me-1"></i>Crear pedido
+                  <button className="btn btn-success w-100 mt-3" onClick={crearPedido} disabled={vende && !cliente}>
+                    <i className="bi bi-check2-circle me-1"></i>{vende ? "Registrar venta" : "Crear pedido"}
                   </button>
+                  {vende && !cliente && <div className="small text-muted text-center mt-1">Selecciona el cliente para continuar.</div>}
                 </>
               )}
             </div>

@@ -120,6 +120,16 @@ export default function Pedidos() {
     await cargarDetalle(detalle.id);
   }
 
+  // ---------- Boleta en PDF ----------
+  async function descargarBoleta() {
+    try {
+      const nombre = await api.descargar(`/pedidos/${detalle.id}/boleta/`, `boleta_${detalle.pago.comprobante}.pdf`);
+      toast.fire({ icon: "success", title: `Descargada: ${nombre}` });
+    } catch (e) {
+      error(e.message, "No se pudo descargar la boleta");
+    }
+  }
+
   const BOTONES = {
     procesar: { texto: gestiona ? "Procesar" : "Confirmar pedido", icono: "bi-check2-square", color: "success" },
     aplicar_descuento: { texto: "Descuento", icono: "bi-percent", color: "warning" },
@@ -163,6 +173,7 @@ export default function Pedidos() {
                       <div className="fw-semibold">{p.codigo}</div>
                       <small className={detalle?.id === p.id ? "" : "text-muted"}>
                         {fecha(p.creado)}{gestiona && p.cliente ? ` · ${p.cliente}` : ""}
+                        {!gestiona && p.responsable ? ` · atendido por ${p.responsable}` : ""}
                       </small>
                     </div>
                     <div className="text-end">
@@ -188,7 +199,10 @@ export default function Pedidos() {
               <div className="card-body">
                 <div className="d-flex justify-content-between align-items-center mb-3">
                   <h2 className="h5 mb-0">{detalle.codigo} <EstadoBadge estado={detalle.estado} /></h2>
-                  {gestiona && detalle.cliente && <small className="text-muted"><i className="bi bi-person me-1"></i>{detalle.cliente}</small>}
+                  <div className="small text-muted text-end">
+                    <div><i className="bi bi-person me-1"></i>Cliente: <b>{detalle.cliente}</b>{detalle.cliente_dni ? ` · DNI ${detalle.cliente_dni}` : ""}</div>
+                    <div><i className="bi bi-person-badge me-1"></i>{detalle.responsable ? <>Atendido por: <b>{detalle.responsable}</b></> : "Compra en línea"}</div>
+                  </div>
                 </div>
 
                 <table className="table table-sm">
@@ -212,12 +226,17 @@ export default function Pedidos() {
                 </table>
 
                 {pagado && (
-                  <div className="alert alert-success d-flex justify-content-between align-items-center">
+                  <div className="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
                       <i className="bi bi-receipt me-2"></i><b>Boleta {detalle.pago.comprobante}</b>
                       <div className="small">Pagado con {detalle.pago.pasarela} · Ref. {detalle.pago.referencia} · {fecha(detalle.pago.fecha)}</div>
                     </div>
-                    <span className="fs-5 fw-semibold">{soles(detalle.pago.monto)}</span>
+                    <div className="d-flex align-items-center gap-3">
+                      <span className="fs-5 fw-semibold">{soles(detalle.pago.monto)}</span>
+                      <button className="btn btn-success btn-sm" onClick={descargarBoleta}>
+                        <i className="bi bi-file-earmark-pdf me-1"></i>Descargar boleta
+                      </button>
+                    </div>
                   </div>
                 )}
                 {detalle.estado === "PROCESADO" && (

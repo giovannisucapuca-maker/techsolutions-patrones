@@ -3,9 +3,12 @@
 La vista (GRASP Controlador) NUNCA usa el servicio real directamente:
 siempre pasa por el proxy. Así no hay forma de saltarse la protección.
 """
+from django.http import HttpResponse
+from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .exportadores import EXPORTADORES
 from .models import AccesoReporte
 from .servicios import AccesoDenegado, ProxyReportes
 
@@ -26,6 +29,26 @@ def obtener_reporte(request, tipo):
         return Response({"detail": str(e)}, status=403)
     except ValueError as e:
         return Response({"detail": str(e)}, status=400)
+
+
+@api_view(["GET"])
+def exportar_reporte(request, tipo):
+    """GET /api/reportes/ventas/exportar/?dias=30&formato=pdf|xlsx
+    También pasa por el Proxy: mismos permisos, caché y auditoría que la consulta."""
+    exportador = EXPORTADORES.get(request.query_params.get("formato", "pdf"))
+    if exportador is None:
+        return Response({"detail": "Formato no soportado. Use pdf o xlsx."}, status=400)
+    try:
+        dias = int(request.query_params.get("dias", 30))
+        reporte = proxy.generar(tipo, dias, request.user)
+    except AccesoDenegado as e:
+        return Response({"detail": str(e)}, status=403)
+    except ValueError as e:
+        return Response({"detail": str(e)}, status=400)
+    nombre = f"reporte_{tipo}_{timezone.localdate():%Y%m%d}.{exportador.extension}"
+    respuesta = HttpResponse(exportador.exportar(tipo, reporte, request.user), content_type=exportador.tipo_contenido)
+    respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return respuesta
 
 
 @api_view(["GET"])

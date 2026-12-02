@@ -39,6 +39,17 @@ export default function Reportes() {
 
   useEffect(() => { consultar(); }, [consultar]);
 
+  // Descarga en PDF o Excel: también pasa por el Proxy (permisos + auditoría)
+  async function descargar(formato) {
+    try {
+      const nombre = await api.descargar(`/reportes/${tipo}/exportar/?dias=${dias}&formato=${formato}`);
+      toast.fire({ icon: "success", title: `Descargado: ${nombre}` });
+      setAccesos(await api.get("/reportes/accesos/"));
+    } catch (e) {
+      error(e.message, "No se pudo descargar");
+    }
+  }
+
   if (denegado) {
     return (
       <div className="card ts-tarjeta text-center p-5">
@@ -82,6 +93,16 @@ export default function Reportes() {
             <i className="bi bi-arrow-clockwise me-1"></i>Recalcular (ignorar caché)
           </button>
           {reporte && (
+            <div className="btn-group">
+              <button className="btn btn-outline-danger" onClick={() => descargar("pdf")} disabled={cargando}>
+                <i className="bi bi-file-earmark-pdf me-1"></i>PDF
+              </button>
+              <button className="btn btn-outline-success" onClick={() => descargar("xlsx")} disabled={cargando}>
+                <i className="bi bi-file-earmark-excel me-1"></i>Excel
+              </button>
+            </div>
+          )}
+          {reporte && (
             <span className={`badge ms-auto ${reporte.desde_cache ? "text-bg-info" : "text-bg-secondary"}`}>
               <i className={`bi ${reporte.desde_cache ? "bi-lightning-charge" : "bi-cpu"} me-1`}></i>
               {reporte.desde_cache ? "Desde caché" : "Calculado ahora"}
@@ -119,6 +140,41 @@ export default function Reportes() {
                 ))}</tbody>
               </table>
               </>
+            )}
+          </div></div>
+
+          {reporte.por_responsable?.length > 0 && (
+            <div className="card ts-tarjeta mb-3"><div className="card-body">
+              <h2 className="h6"><i className="bi bi-person-badge me-1"></i>Ventas por responsable</h2>
+              <div style={{ maxWidth: 640 }}>
+                <GraficoBarras formato={soles} datos={reporte.por_responsable.map((f) => ({
+                  etiqueta: f.responsable, valor: Number(f.total), detalle: `${f.ventas} venta(s) pagadas` }))} />
+              </div>
+            </div></div>
+          )}
+
+          <div className="card ts-tarjeta mb-3"><div className="card-body">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <h2 className="h6 mb-0"><i className="bi bi-credit-card me-1"></i>Detalle de pagos del periodo</h2>
+              <small className="text-muted">{reporte.pagos?.length || 0} movimiento(s)</small>
+            </div>
+            {!reporte.pagos?.length ? <p className="text-muted mb-0">No hay pagos en el periodo.</p> : (
+              <div className="table-responsive" style={{ maxHeight: 420 }}>
+                <table className="table table-sm small align-middle mb-0">
+                  <thead className="sticky-top bg-white"><tr><th>Fecha</th><th>Pedido</th><th>Cliente</th><th>Responsable</th>
+                    <th>Pasarela</th><th className="text-end">Monto</th><th>Estado</th><th>Referencia</th></tr></thead>
+                  <tbody>{reporte.pagos.map((p, i) => (
+                    <tr key={i} title={p.mensaje}>
+                      <td className="text-nowrap">{fecha(p.fecha)}</td><td>{p.pedido}</td>
+                      <td>{p.cliente}{p.cliente_dni && <div className="text-muted">DNI {p.cliente_dni}</div>}</td>
+                      <td>{p.responsable}</td><td>{p.pasarela}</td>
+                      <td className="text-end text-nowrap">{soles(p.monto)}</td>
+                      <td><span className={`badge ${p.estado === "APROBADO" ? "text-bg-success" : "text-bg-danger"}`}>{p.estado}</span></td>
+                      <td>{p.referencia || "—"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
             )}
           </div></div>
         </>

@@ -7,12 +7,12 @@
 El cliente (la vista) usa el proxy exactamente igual que usaría el
 servicio real: no sabe que hay una capa de protección delante.
 
-El proxy es un "sustituto inteligente":
+El proxy es un "sustituto inteligente" (nivel sobresaliente):
 1. Protección: valida autenticación y rol (solo Gerente o Contador).
 2. Carga perezosa: el servicio real se crea recién cuando un usuario
    autorizado lo necesita por primera vez.
-3. Caché: guarda el reporte generado; las consultas repetidas
-   no vuelven a calcularlo.
+3. Caché: guarda el reporte generado durante un tiempo; las consultas
+   repetidas no vuelven a calcularlo.
 4. Auditoría: registra cada acceso permitido o denegado.
 """
 from abc import ABC, abstractmethod
@@ -57,6 +57,8 @@ class ServicioReportesReal(ServicioReportes):
     def _reporte_ventas(dias: int) -> dict:
         desde = timezone.now() - timedelta(days=dias)
         aprobadas = Transaccion.objects.filter(estado="APROBADO", fecha__gte=desde)
+        movimientos = list(Transaccion.objects.filter(fecha__gte=desde).select_related("usuario")[:200])
+        pedidos = ServicioReportesReal._pedidos_por_codigo(t.pedido_id for t in movimientos)
         por_pasarela = (aprobadas.values("pasarela")
                         .annotate(total=Sum("monto"), cantidad=Count("id"))
                         .order_by("pasarela"))
@@ -67,8 +69,45 @@ class ServicioReportesReal(ServicioReportes):
             "rechazadas": Transaccion.objects.filter(fecha__gte=desde).exclude(estado="APROBADO").count(),
             "por_pasarela": [{"pasarela": f["pasarela"], "total": f'{f["total"]:.2f}',
                               "cantidad": f["cantidad"]} for f in por_pasarela],
+            # Detalle de cada intento de pago del periodo (aprobados y rechazados)
+            "pagos": [{"fecha": t.fecha.isoformat(), "pedido": t.pedido_id, "pasarela": t.pasarela,
+                       "monto": f"{t.monto:.2f}", "estado": t.estado, "referencia": t.referencia or "",
+                       "usuario": str(t.usuario) if t.usuario else "—", "mensaje": t.mensaje,
+                       **ServicioReportesReal._cliente_y_responsable(pedidos.get(t.pedido_id))}
+                      for t in movimientos],
+            "por_responsable": ServicioReportesReal._ventas_por_responsable(desde),
             "generado": timezone.now().isoformat(),
         }
+
+    # ---------- Cliente y responsable de venta ----------
+    @staticmethod
+    def _pedidos_por_codigo(codigos) -> dict:
+        from apps.pedidos.models import Pedido
+        ids = {int(c.split("-")[1]): c for c in codigos if c.startswith("PED-") and c.split("-")[1].isdigit()}
+        return {ids[p.pk]: p for p in Pedido.objects.filter(pk__in=ids).select_related("cliente", "creado_por")}
+
+    @staticmethod
+    def _cliente_y_responsable(pedido) -> dict:
+        if pedido is None:
+            return {"cliente": "—", "cliente_dni": "", "responsable": "—"}
+        vendio_personal = pedido.creado_por_id and pedido.creado_por_id != pedido.cliente_id
+        return {"cliente": pedido.cliente.nombre_visible() if pedido.cliente else "—",
+                "cliente_dni": (pedido.cliente.dni or "") if pedido.cliente else "",
+                "responsable": pedido.creado_por.nombre_visible() if vendio_personal else "Compra en línea"}
+
+    @staticmethod
+    def _ventas_por_responsable(desde) -> list[dict]:
+        """Cuánto vendió cada vendedor (pedidos PAGADOS del periodo)."""
+        from apps.pedidos.models import Pedido
+        resumen: dict[str, dict] = {}
+        for p in Pedido.objects.filter(estado="PAGADO", pagado_en__gte=desde).select_related("creado_por"):
+            vendio_personal = p.creado_por_id and p.creado_por_id != p.cliente_id
+            nombre = p.creado_por.nombre_visible() if vendio_personal else "Compra en línea"
+            fila = resumen.setdefault(nombre, {"responsable": nombre, "ventas": 0, "total": Decimal("0")})
+            fila["ventas"] += 1
+            fila["total"] += p.monto_pagado or Decimal("0")
+        return [{**f, "total": f"{f['total']:.2f}"}
+                for f in sorted(resumen.values(), key=lambda f: f["total"], reverse=True)]
 
     @staticmethod
     def _reporte_inventario() -> dict:
