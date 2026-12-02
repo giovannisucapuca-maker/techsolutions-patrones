@@ -15,6 +15,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from .models import Usuario
+
 
 def usuario_json(u) -> dict:
     return {
@@ -39,6 +41,9 @@ def login(request):
     usuario = authenticate(username=request.data.get("username", ""),
                            password=request.data.get("password", ""))
     if usuario is None:
+        inactivo = Usuario.objects.filter(username=request.data.get("username", ""), is_active=False).first()
+        if inactivo and inactivo.check_password(request.data.get("password", "")):
+            return Response({"detail": "Tu cuenta está desactivada. Contacta al administrador."}, status=403)
         return Response({"detail": "Usuario o contraseña incorrectos"}, status=400)
     token, _ = Token.objects.get_or_create(user=usuario)
     usuario.last_login = timezone.now()

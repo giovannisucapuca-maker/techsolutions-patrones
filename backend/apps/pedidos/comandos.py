@@ -2,7 +2,7 @@
 
 - Command:          ComandoPedido (interfaz: ejecutar / descripcion).
 - ConcreteCommands: CrearPedido, ProcesarPedido, AplicarDescuento,
-                    CancelarPedido, PagarPedido y RestaurarPedido.
+                    CancelarPedido y RestaurarPedido.
 - Receiver:         Pedido (y sus estados, patrón State).
 - Invoker:          InvocadorPedidos (ver invocador.py).
 
@@ -163,7 +163,6 @@ COMANDOS = {
     "aplicar_descuento": lambda pedido, datos, usuario: AplicarDescuentoComando(
         pedido, datos.get("porcentaje", 0), usuario),
     "cancelar": lambda pedido, datos, usuario: CancelarPedidoComando(pedido, usuario),
-    # Los datos de pago pasan tal cual al adaptador (celular, email, token de tarjeta...)
     "pagar": lambda pedido, datos, usuario: PagarPedidoComando(
         pedido, str(datos.get("pasarela", "")),
         {k: v for k, v in datos.items() if k not in ("pasarela", "pedido_id", "accion")}, usuario),

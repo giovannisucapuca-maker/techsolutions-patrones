@@ -1,14 +1,13 @@
 """PATRÓN ADAPTER – Integración de pasarelas de pago (RF1).
 
 - Target:   PasarelaPago (la interfaz que espera la plataforma).
-- Adaptee:  PayPalSDK, YapeAPI, PlinClient (interfaces incompatibles)
-            y el SDK oficial de Mercado Pago (ver adaptador_mercadopago.py).
-- Adapter:  PayPalAdapter, YapeAdapter, PlinAdapter, MercadoPagoAdapter.
+- Adaptee:  PayPalSDK, YapeAPI, PlinClient (interfaces incompatibles).
+- Adapter:  PayPalAdapter, YapeAdapter, PlinAdapter.
 - Client:   ServicioPagos (nunca conoce los SDK).
 
 Mejora (nivel sobresaliente): RegistroPasarelas. Cada adaptador se
 registra solo con el decorador @registrar_pasarela. Para agregar una
-pasarela nueva (ej. Mercado Pago) basta con crear su adaptador: el código
+pasarela nueva (ej. Tunki) basta con crear su adaptador: el código
 cliente NO se modifica (principio abierto/cerrado, GRASP Variaciones
 Protegidas).
 """

@@ -16,6 +16,7 @@ const MENU = [
   { ruta: "/inventario", icono: "bi-box-seam", texto: "Inventario", permiso: "inventario_o_alertas" },
   { ruta: "/reportes", icono: "bi-graph-up", texto: "Reportes", permiso: null },
   { ruta: "/perfil", icono: "bi-person-circle", texto: "Mi perfil", permiso: null },
+  { ruta: "/usuarios", icono: "bi-people", texto: "Usuarios", permiso: "es_admin" },
   { ruta: "/configuracion", icono: "bi-gear", texto: "Configuración", permiso: "es_admin" },
 ];
 

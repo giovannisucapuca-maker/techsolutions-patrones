@@ -2,10 +2,11 @@
 
 Cada proveedor tiene una interfaz distinta e INCOMPATIBLE con la
 plataforma: nombres de métodos, parámetros, monedas y formatos de
-respuesta diferentes. Representan librerías de terceros, por eso NO
-se modifican: para usarlas se crean adaptadores.
+respuesta diferentes. Este código representa librerías de terceros,
+por eso NO se modifica: para usarlo se crean adaptadores.
 
-Nota: son simulaciones académicas (no se conectan a las APIs reales).
+Nota: son simulaciones para fines académicos (no se conectan a las
+APIs reales ni usan credenciales).
 """
 import uuid
 
@@ -21,7 +22,7 @@ class PayPalSDK:
 
 
 class YapeAPI:
-    """Trabaja en soles, cobra a un celular y responde con una tupla."""
+    """Trabaja en soles, cobra a un número de celular y responde con tupla."""
     LIMITE_SOLES = 500  # límite por operación (simulado)
 
     def enviar_cobro(self, celular: str, monto_soles: float) -> tuple[bool, str]:
@@ -33,7 +34,7 @@ class YapeAPI:
 
 
 class PlinClient:
-    """Recibe y devuelve diccionarios con claves en inglés y montos en céntimos."""
+    """Recibe y devuelve objetos con claves en inglés y montos en céntimos."""
 
     def request_transfer(self, payload: dict) -> dict:
         phone = payload.get("phone_number", "")

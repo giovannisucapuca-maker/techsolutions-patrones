@@ -18,8 +18,8 @@ class Categoria(models.Model):
 class Producto(models.Model):
     """Producto del catálogo.
 
-    GRASP – Experto en información: el producto conoce su stock y su
-    mínimo, por eso él mismo responde si está por debajo del mínimo.
+    GRASP – Information Expert: el producto conoce su stock y su mínimo,
+    por eso él mismo responde si está por debajo del mínimo (RF5, RF6).
     """
     codigo = models.CharField(max_length=20, unique=True)
     nombre = models.CharField(max_length=120)

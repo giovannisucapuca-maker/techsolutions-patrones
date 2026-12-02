@@ -1,16 +1,23 @@
-# React + Vite
+# Frontend · TechSolutions
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interfaz web en **React 19 + Vite**, con **Bootstrap 5**, **Bootstrap Icons** y **SweetAlert2**.
 
-Currently, two official plugins are available:
+```bash
+npm install      # instalar dependencias
+npm run dev      # http://localhost:5173
+npm run build    # compilación de producción en dist/
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+El backend debe estar corriendo en `http://127.0.0.1:8000`. Para usar otra URL, crea `frontend/.env` con:
+```
+VITE_API_URL=http://127.0.0.1:8000/api
+```
 
-## React Compiler
+| Carpeta | Contenido |
+|---|---|
+| `src/servicios/` | `api.js` (cliente HTTP con token), `alertas.js` (SweetAlert2), `formato.js` |
+| `src/context/` | `AuthContext` (sesión) |
+| `src/componentes/` | Layout con menú por rol, Logo, Campana de alertas, GraficoBarras, EstadoBadge |
+| `src/paginas/` | Login, Panel, Catálogo (Iterator), Pedidos (Command/Memento/State/Adapter), Inventario (Observer), Reportes (Proxy), Configuración (Adapter/Strategy) |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Consulta el README principal en la raíz del repositorio para la instalación completa.

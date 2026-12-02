@@ -6,9 +6,9 @@ class ReportesConfig(AppConfig):
     name = "apps.reportes"
 
     def ready(self):
-        # Cuando se registra un pago o cambia un producto, la caché de
-        # reportes queda desactualizada. Se escucha la señal desde aquí
-        # para que pagos y catálogo NO dependan de reportes (bajo acoplamiento).
+        # Cuando se registra un pago, la caché de reportes queda desactualizada.
+        # Se escucha la señal desde aquí para que el módulo de pagos
+        # no dependa del módulo de reportes (bajo acoplamiento).
         from django.db.models.signals import post_save
 
         from apps.catalogo.models import Producto
